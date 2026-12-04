@@ -144,7 +144,7 @@ class AttemptLog {
   static String toCsv(List<Attempt> list) {
     String q(Object? v) => '"${'$v'.replaceAll('"', '""')}"';
     final rows = [
-      'time,app,app_version,qr_type,signed,amount_in_qr,amount,link_variant,result_code,reported_status,extras,user_answer,note,link',
+      'time,app,app_version,qr_type,signed,amount_in_qr,amount,link_variant,result_code,launch_error,reported_status,extras,user_answer,note,link',
       for (final a in list)
         [
           a.at.toIso8601String(),
@@ -156,6 +156,7 @@ class AttemptLog {
           (a.amountPaise / 100).toStringAsFixed(2),
           a.variant,
           a.result?.resultCode ?? '',
+          a.result?.error ?? '',
           a.result?.reportedStatus ?? '',
           a.result == null ? '' : jsonEncode(a.result!.extras),
           a.outcome.label,

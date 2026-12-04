@@ -23,6 +23,7 @@ class _HomeScreenState extends State<HomeScreen> {
   final _log = AttemptLog();
   List<InstalledUpiApp>? _apps;
   List<Attempt> _attempts = [];
+  String? _detectError;
 
   @override
   void initState() {
@@ -37,8 +38,10 @@ class _HomeScreenState extends State<HomeScreen> {
     List<InstalledUpiApp> apps;
     try {
       apps = await _launcher.installedApps();
-    } catch (_) {
+      _detectError = null;
+    } catch (e) {
       apps = [];
+      _detectError = '$e';
     }
     final attempts = await _log.all();
     if (!mounted) return;
@@ -216,6 +219,8 @@ class _HomeScreenState extends State<HomeScreen> {
                   title: Text(other.label),
                   subtitle: Text('${other.package}  ${other.version}'),
                 ),
+              if (_detectError != null)
+                Text('Detection failed: $_detectError', style: t.bodySmall),
               if (apps.isEmpty)
                 Text(
                   'No app answers upi:// links. Check the <queries> entry in the manifest.',
@@ -236,7 +241,10 @@ class _HomeScreenState extends State<HomeScreen> {
     ),
     title: Text(target.name),
     subtitle: Text(
-      found != null ? 'Installed · v${found.version}' : 'Not installed',
+      found == null
+          ? 'Not found on this phone'
+          : 'Installed · v${found.version}'
+                '${found.opensUpiLinks ? '' : ' · did not answer the upi://pay probe'}',
     ),
   );
 }

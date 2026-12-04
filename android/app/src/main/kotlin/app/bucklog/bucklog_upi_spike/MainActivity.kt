@@ -36,26 +36,58 @@ class MainActivity : FlutterActivity() {
             }
     }
 
-    /** Every app that answers upi://pay. Needs the <queries> entry in the manifest. */
-    private fun installedUpiApps(): List<Map<String, String>> {
-        val probe = Intent(Intent.ACTION_VIEW, Uri.parse("upi://pay"))
-        val infos = if (Build.VERSION.SDK_INT >= 33) {
-            packageManager.queryIntentActivities(probe, PackageManager.ResolveInfoFlags.of(0))
+    private val knownUpiPackages = listOf(
+        "com.google.android.apps.nbu.paisa.user", // GPay
+        "com.phonepe.app",
+        "net.one97.paytm",
+        "in.org.npci.upiapp", // BHIM
+    )
+
+    private fun query(intent: Intent): List<android.content.pm.ResolveInfo> =
+        if (Build.VERSION.SDK_INT >= 33) {
+            packageManager.queryIntentActivities(
+                intent, PackageManager.ResolveInfoFlags.of(PackageManager.MATCH_ALL.toLong()))
         } else {
             @Suppress("DEPRECATION")
-            packageManager.queryIntentActivities(probe, 0)
+            packageManager.queryIntentActivities(intent, PackageManager.MATCH_ALL)
         }
-        return infos.map {
-            val pkg = it.activityInfo.packageName
-            val version = try {
-                packageManager.getPackageInfo(pkg, 0).versionName ?: ""
-            } catch (e: Exception) { "" }
+
+    private fun packageVersion(pkg: String): String? = try {
+        if (Build.VERSION.SDK_INT >= 33) {
+            packageManager.getPackageInfo(pkg, PackageManager.PackageInfoFlags.of(0)).versionName ?: ""
+        } else {
+            @Suppress("DEPRECATION")
+            packageManager.getPackageInfo(pkg, 0).versionName ?: ""
+        }
+    } catch (e: PackageManager.NameNotFoundException) { null }
+
+    private fun labelOf(pkg: String): String = try {
+        packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString()
+    } catch (e: Exception) { pkg }
+
+    /**
+     * UPI apps on the phone, found two ways and merged:
+     *  - apps whose activities answer a upi://pay link (needs the <queries> intent), and
+     *  - the known UPI apps looked up by package name (needs the <queries> package entries).
+     * Each row says which way found it, to diagnose detection on real phones.
+     */
+    private fun installedUpiApps(): List<Map<String, Any>> {
+        val byLink = linkedSetOf<String>()
+        for (probe in listOf("upi://pay?pa=test@upi&pn=Test&am=1.00&cu=INR", "upi://pay")) {
+            val i = Intent(Intent.ACTION_VIEW, Uri.parse(probe)).addCategory(Intent.CATEGORY_BROWSABLE)
+            query(i).forEach { byLink.add(it.activityInfo.packageName) }
+            query(Intent(Intent.ACTION_VIEW, Uri.parse(probe))).forEach { byLink.add(it.activityInfo.packageName) }
+        }
+        val byPackage = knownUpiPackages.filter { packageVersion(it) != null }
+        return (byPackage + byLink).distinct().map { pkg ->
             mapOf(
                 "package" to pkg,
-                "label" to it.loadLabel(packageManager).toString(),
-                "version" to version,
+                "label" to labelOf(pkg),
+                "version" to (packageVersion(pkg) ?: ""),
+                "opensUpiLinks" to byLink.contains(pkg),
+                "foundByPackage" to byPackage.contains(pkg),
             )
-        }.distinctBy { it["package"] }
+        }
     }
 
     private fun launch(link: String, pkg: String?, result: MethodChannel.Result) {

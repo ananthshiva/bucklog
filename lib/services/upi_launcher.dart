@@ -20,8 +20,16 @@ class UpiTarget {
 }
 
 class InstalledUpiApp {
-  InstalledUpiApp(this.package, this.label, this.version);
+  InstalledUpiApp(
+    this.package,
+    this.label,
+    this.version, {
+    this.opensUpiLinks = true,
+  });
   final String package, label, version;
+
+  /// False when the app is installed but did not answer our upi://pay probe.
+  final bool opensUpiLinks;
 }
 
 class UpiLaunchResult {
