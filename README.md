@@ -1,62 +1,56 @@
 # Bucklog
 
-Android app (Flutter) that sits in front of UPI apps. This repo currently holds
-**step 1 of the build order: the UPI handoff spike**, a bare app that scans a UPI
-QR and opens GPay, PhonePe, Paytm (and BHIM) with the amount filled in, then
-records what comes back. It decides whether the core idea works on real phones.
+Android app (Flutter) that sits in front of your UPI apps: scan a QR, pay in your
+own UPI app, and Bucklog remembers what the payment was for (tags, note, photo,
+place). Budgets per tag, a Pending list for anything unexplained, analysis by tag
+and merchant, and bill splitting. All data stays on the phone.
 
-## What the spike does
+Specs: *Bucklog: Product Spec* and *Bucklog: Architecture Plan*. UPI handoff spike
+findings: [docs/upi-spike-results.md](docs/upi-spike-results.md) (the spike app
+itself is in git history before this rewrite).
 
-- **Scan** a UPI QR with the live camera (`mobile_scanner`), **from the gallery**
-  (`image_picker` + ML Kit), or **paste** a `upi://pay` link.
-- Parses `pa`, `pn`, `mc`, `am`, `tr`, `sign` and rejects anything that isn't
-  `upi://pay` ("This isn't a UPI payment QR").
-- Builds the link exactly as the Architecture Plan says: the **raw QR unchanged**;
-  only when the QR has no amount, `am` (and `cu=INR` if missing) is appended.
-  A second **"Minimal link"** variant (just `pa`, `pn`, `am`, `cu`) is there for
-  comparison only.
-- Opens the link with `ACTION_VIEW` targeted at each app's package, or the Android
-  chooser. Package names: GPay `com.google.android.apps.nbu.paisa.user`,
-  PhonePe `com.phonepe.app`, Paytm `net.one97.paytm`, BHIM `in.org.npci.upiapp`.
-- Saves the attempt as **Pending before leaving**, then on return records what
-  the UPI app sent back (result code and every extra, e.g. `response`,
-  `Status`, `txnId`) and asks **Did it go through?** Unanswered attempts are
-  asked about again on the next launch.
-- **Test matrix** screen: apps × (merchant/personal QR) × (amount in QR / added),
-  with a CSV you can copy or share.
+## Layout
 
-The launch uses a small Kotlin `MethodChannel` (`MainActivity.kt`) with
-`startActivityForResult` instead of `android_intent_plus`, because the spike
-needs to see the returned data. The real app ignores that data (it is
-unreliable) and can use `android_intent_plus` as planned.
+```
+lib/
+  app/        bootstrap (encrypted DB), router, tab shell, providers
+  core/       theme + design tokens, shared widgets, money, domain rules, db, repositories
+  features/   pay, home, pending, history, budgets, settings, insights, split
+  services/   upi (apps + swappable handoff), camera, location, storage
+```
 
-## Getting the APK
+Screens read Riverpod providers; repositories own the Drift database; domain
+rules (money, budgets, QR parsing, tag suggestion, CSV) are plain Dart with tests.
 
-Every push to `main` runs **Actions → Build APK**. Open the latest run and
-download the `bucklog-upi-spike-apk` artifact, unzip, and install
-`app-release.apk` on the phone (allow installs from unknown sources).
+## UPI handoff
 
-Or build locally: `flutter build apk --release`.
+`services/upi/payment_handoff.dart` holds the handoff as a strategy:
 
-## Running the handoff matrix
+- **LinkHandoff** (default): the raw QR as a `upi://pay` link, only `am` (and
+  `cu`) added when the QR has no amount.
+- **OpenAppHandoff**: copies the UPI ID and opens the UPI app; the person pays
+  there ("Pay inside GPay instead" on the payment screen).
 
-From the Architecture Plan's testing strategy. Pay **₹1** each time.
+`HandoffPolicy` picks one; change it there when the handoff tests settle. The
+payment is saved as Pending before the UPI app opens, and Bucklog always asks
+"Did it go through?" when the person comes back. The UPI app's own result is
+never trusted.
 
-| QR | Amount | GPay | PhonePe | Paytm | BHIM |
-|---|---|---|---|---|---|
-| Merchant (shop's static QR, `mc` ≠ 0000) | in QR (dynamic QR) | | | | |
-| Merchant | not in QR (typed in the spike) | | | | |
-| Personal (a friend's QR) | in QR (request a specific amount) | | | | |
-| Personal | not in QR | | | | |
+## Data
 
-For each cell: tap **Pay with …**, see what the UPI app shows (amount
-prefilled? locked? warning like "U16 / risk threshold exceeded" or
-"payment declined for security reasons"?), pay or back out, return, answer the
-sheet, and put any error text in the note. If a combination is refused with
-the raw QR, try the **Minimal link** for that cell too.
+SQLite via Drift, encrypted with SQLite3 Multiple Ciphers (`hooks` in
+`pubspec.yaml`). The random 32-byte key is kept by flutter_secure_storage
+(Android Keystore). Photos are JPEGs in app-private storage. Android auto-backup
+is off. After changing `lib/core/db/tables.dart`, run
+`dart run build_runner build` and commit `database.g.dart`.
 
-Then share the CSV from the Test matrix screen.
+## Building
 
-## Tests
+Every push to `main` and every pull request runs **Actions → Build APK**
+(analyze, test, release APK signed with the debug key for side-loading). Download
+the `bucklog-apk` artifact from the run.
 
-`flutter test` covers QR parsing and link building (`test/upi_qr_test.dart`).
+## Screenshots for design review
+
+`flutter test tool/screenshots --update-goldens` renders the main screens with
+demo data into `tool/screenshots/out/`.

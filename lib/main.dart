@@ -1,23 +1,19 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'screens/home_screen.dart';
+import 'app/app.dart';
+import 'app/bootstrap.dart';
 
-void main() {
-  runApp(const SpikeApp());
-}
-
-class SpikeApp extends StatelessWidget {
-  const SpikeApp({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Bucklog UPI spike',
-      theme: ThemeData(
-        colorSchemeSeed: const Color(0xFF2E7D32),
-        useMaterial3: true,
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final boot = await bootstrap();
+  runApp(
+    switch (boot) {
+      BootReady(:final overrides) => ProviderScope(
+        overrides: overrides,
+        child: const BucklogApp(),
       ),
-      home: const HomeScreen(),
-    );
-  }
+      BootFailed(:final error) => BootErrorApp(error: error),
+    },
+  );
 }

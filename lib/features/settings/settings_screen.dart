@@ -1,0 +1,215 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../app/providers.dart';
+import '../../app/routes.dart';
+import '../../core/data/settings_repository.dart';
+import '../../core/theme/tokens.dart';
+import '../../services/upi/upi_apps.dart';
+import '../history/history_filters.dart';
+import '../pay/upi_app_picker.dart';
+
+class SettingsScreen extends ConsumerWidget {
+  const SettingsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = ref.watch(settingsProvider).value ?? const AppSettings();
+    final apps = ref.watch(installedUpiAppsProvider).value ?? const <UpiApp>[];
+    final repo = ref.read(settingsRepoProvider);
+    final preferred = apps.where((a) => a.package == s.preferredUpiApp).firstOrNull;
+
+    return Scaffold(
+      body: SafeArea(
+        bottom: false,
+        child: ListView(
+          padding: const EdgeInsets.only(bottom: Space.xxxl),
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(Space.page, Space.md, Space.page, Space.sm),
+              child: Text('Settings', style: context.text.headlineMedium),
+            ),
+            _Group(
+              title: 'Paying',
+              children: [
+                ListTile(
+                  leading: preferred == null
+                      ? const Icon(Icons.account_balance_wallet_outlined)
+                      : UpiAppIcon(app: preferred, size: 28),
+                  title: const Text('Preferred UPI app'),
+                  subtitle: Text(
+                    preferred?.shortName ??
+                        (s.preferredUpiApp == null
+                            ? 'Asked on your first payment'
+                            : knownUpiApps[s.preferredUpiApp] ?? s.preferredUpiApp!),
+                  ),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => resolveUpiApp(context, ref, forceAsk: true),
+                ),
+                SwitchListTile(
+                  secondary: const Icon(Icons.photo_camera_outlined),
+                  title: const Text('Photo on payment screen'),
+                  subtitle: const Text('A live camera panel to snap the bill or item'),
+                  value: s.photoOnPayment,
+                  onChanged: repo.setPhotoOnPayment,
+                ),
+              ],
+            ),
+            _Group(
+              title: 'Budgets',
+              children: [
+                ListTile(
+                  leading: const Icon(Icons.sell_outlined),
+                  title: const Text('Tags & budgets'),
+                  subtitle: const Text('Add, rename, recolour, set monthly limits'),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => context.push(Routes.budgets),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.event_repeat_rounded),
+                  title: const Text('Budget month starts on'),
+                  subtitle: Text(
+                    s.budgetStartDay == 1 ? 'The 1st (calendar month)' : 'The ${_ordinal(s.budgetStartDay)}',
+                  ),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => _pickStartDay(context, ref, s.budgetStartDay),
+                ),
+              ],
+            ),
+            _Group(
+              title: 'Your data',
+              children: [
+                ListTile(
+                  leading: const Icon(Icons.table_view_outlined),
+                  title: const Text('Export payments'),
+                  subtitle: const Text('A CSV file through the share sheet'),
+                  onTap: () => exportCsv(context, ref),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.shield_outlined),
+                  title: const Text('Privacy'),
+                  subtitle: const Text('What stays on your phone, and what doesn\'t'),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => context.push(Routes.privacy),
+                ),
+              ],
+            ),
+            _Group(
+              title: 'Appearance',
+              children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: Space.lg, vertical: Space.md),
+                  child: SegmentedButton<ThemeMode>(
+                    showSelectedIcon: false,
+                    segments: const [
+                      ButtonSegment(value: ThemeMode.system, label: Text('System')),
+                      ButtonSegment(value: ThemeMode.light, label: Text('Light')),
+                      ButtonSegment(value: ThemeMode.dark, label: Text('Dark')),
+                    ],
+                    selected: {s.themeMode},
+                    onSelectionChanged: (v) => repo.setThemeMode(v.first),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  static String _ordinal(int n) {
+    if (n >= 11 && n <= 13) return '${n}th';
+    return switch (n % 10) {
+      1 => '${n}st',
+      2 => '${n}nd',
+      3 => '${n}rd',
+      _ => '${n}th',
+    };
+  }
+
+  Future<void> _pickStartDay(BuildContext context, WidgetRef ref, int current) async {
+    final day = await showModalBottomSheet<int>(
+      context: context,
+      useSafeArea: true,
+      builder: (context) => Padding(
+        padding: const EdgeInsets.fromLTRB(Space.xxl, 0, Space.xxl, Space.xxl),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('Budget month starts on', style: context.text.headlineSmall),
+            const SizedBox(height: Space.xs),
+            Text(
+              'Pick your salary day to budget from payday to payday.',
+              style: context.text.bodyMedium?.copyWith(color: context.colors.inkMuted),
+            ),
+            const SizedBox(height: Space.lg),
+            GridView.count(
+              crossAxisCount: 7,
+              shrinkWrap: true,
+              mainAxisSpacing: 6,
+              crossAxisSpacing: 6,
+              physics: const NeverScrollableScrollPhysics(),
+              children: [
+                for (var d = 1; d <= 28; d++)
+                  Material(
+                    color: d == current ? context.scheme.primary : context.colors.sunken,
+                    shape: const CircleBorder(),
+                    child: InkWell(
+                      customBorder: const CircleBorder(),
+                      onTap: () => Navigator.pop(context, d),
+                      child: Center(
+                        child: Text(
+                          '$d',
+                          style: context.text.labelLarge?.copyWith(
+                            color: d == current ? context.scheme.onPrimary : context.colors.ink,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+    if (day != null) await ref.read(settingsRepoProvider).setBudgetStartDay(day);
+  }
+}
+
+class _Group extends StatelessWidget {
+  const _Group({required this.title, required this.children});
+  final String title;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(Space.lg, Space.lg, Space.lg, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(Space.xs, 0, 0, Space.sm),
+            child: Text(
+              title.toUpperCase(),
+              style: context.text.labelSmall?.copyWith(color: context.colors.inkMuted),
+            ),
+          ),
+          Material(
+            color: context.colors.card,
+            shape: RoundedRectangleBorder(
+              borderRadius: Radii.card,
+              side: BorderSide(color: context.colors.line),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: Column(children: children),
+          ),
+        ],
+      ),
+    );
+  }
+}
