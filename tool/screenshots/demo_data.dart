@@ -2,6 +2,8 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:bucklog/core/data/payments_repository.dart';
+import 'package:bucklog/core/data/split_repository.dart';
+import 'package:bucklog/features/split/domain/split_math.dart';
 import 'package:bucklog/core/data/settings_repository.dart';
 import 'package:bucklog/core/data/tags_repository.dart';
 import 'package:bucklog/core/db/database.dart';
@@ -107,7 +109,67 @@ Future<void> seedDemo(AppDatabase db, Directory photos) async {
   await add('Rameshwaram Cafe', 'rameshwaramcafe@hdfcbank', 210, 'Food', at(18, 8, 40), photo: dosa, place: 'Rameshwaram Cafe', mc: '5812', note: 'Ghee podi dosa');
   await add('Chai Point', 'chaipoint@icici', 120, 'Food', at(18, 16, 5), mc: '5814');
   // Food so far: 460 + 540 + 486 + 210 + 120 = 1,816 — top it up to near the limit
-  await add('Toit', 'toit.blr@hdfcbank', 3420, 'Food', at(10, 22, 15), note: 'Birthday', mc: '5813');
+  final toit = await add('Toit', 'toit.blr@hdfcbank', 3420, 'Food', at(10, 22, 15), note: 'Birthday', mc: '5813');
+  final splits = SplitRepository(db, pays, clock: () => demoNow);
+  const toitLines = BillLines(
+    items: [
+      BillItem(name: 'Margherita Pizza', pricePaise: 65000),
+      BillItem(name: 'Paneer Tikka', pricePaise: 42000),
+      BillItem(name: 'Loaded Nachos', pricePaise: 38000),
+      BillItem(name: 'Beer Pitcher', qty: 2, pricePaise: 150000),
+      BillItem(name: 'Fresh Lime Soda', qty: 2, pricePaise: 24000),
+    ],
+    taxPaise: 16000,
+    servicePaise: 7000,
+    totalPaise: 342000,
+  );
+  final toitSplit = computeSplit(
+    SplitInput(
+      items: toitLines.items,
+      totalPaise: 342000,
+      headcount: 6,
+      named: const [SplitPerson('P1', 'Rahul'), SplitPerson('P2', 'Shreya')],
+      eaters: const {
+        0: ItemEaters.everyone(),
+        1: ItemEaters(EaterRule.everyoneExcept, {'P2'}),
+        2: ItemEaters(EaterRule.everyoneExcept, {'P2'}),
+        3: ItemEaters(EaterRule.everyoneExcept, {'P1', 'P2'}),
+        4: ItemEaters(EaterRule.everyoneExcept, {'P1', 'P2'}),
+      },
+    ),
+  );
+  final toitBill = await splits.save(
+    SplitDraft(
+      title: 'Toit',
+      lines: toitLines,
+      result: toitSplit,
+      headcount: 6,
+      payer: const PaidByMe(),
+      paidAt: at(10, 22, 15),
+      paymentId: toit,
+      instruction: '6 of us. Rahul didn\'t drink, Shreya only had the pizza.',
+    ),
+  );
+  final toitSaved = await splits.watchBill(toitBill).first;
+  final shreya = toitSaved!.shares.firstWhere((r) => r.label == 'Shreya');
+  await splits.setPaidCount(shreya.id, 1);
+  final rest = toitSaved.shares.firstWhere((r) => r.count > 1);
+  await splits.setPaidCount(rest.id, 1);
+
+  const truffles = BillLines(items: [], totalPaise: 248000);
+  await splits.save(
+    SplitDraft(
+      title: 'Truffles',
+      lines: truffles,
+      result: computeSplit(
+        const SplitInput(items: [], totalPaise: 248000, headcount: 4, payer: PaidByOther(name: 'Aditi')),
+      ),
+      headcount: 4,
+      payer: const PaidByOther(name: 'Aditi'),
+      paidAt: at(16, 21, 0),
+      tagIds: [id('Food')],
+    ),
+  );
   // Pending: untagged cash, and an unconfirmed scan
   await add('Coconut stall', null, 60, null, at(18, 17, 20), method: PaymentMethod.cash);
   await add('Sri Lakshmi Tiffins', 'lakshmitiffins@okaxis', 340, 'Food', at(18, 19, 35), status: PaymentStatus.pending);

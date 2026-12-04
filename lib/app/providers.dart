@@ -2,12 +2,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/data/payments_repository.dart';
 import '../core/data/settings_repository.dart';
+import '../core/data/split_repository.dart';
 import '../core/data/tags_repository.dart';
 import '../core/db/database.dart';
 import '../core/domain/budget.dart';
 import '../core/domain/models.dart';
+import '../services/ai/ai_split_service.dart';
+import '../services/ai/firebase_ai_split_service.dart';
 import '../services/camera/camera_session.dart';
 import '../services/location/location_service.dart';
+import '../services/ocr/bill_reader.dart';
 import '../services/storage/photo_store.dart';
 import '../services/upi/payment_handoff.dart';
 import '../services/upi/upi_apps.dart';
@@ -33,6 +37,11 @@ final cameraSessionFactoryProvider = Provider<CameraSession Function()>(
 
 final locationServiceProvider = Provider((ref) => const LocationService());
 final upiPlatformProvider = Provider((ref) => const UpiPlatform());
+final billReaderProvider = Provider<BillReader>((ref) => const MlKitBillReader());
+
+/// Set up on first use, so Firebase costs nothing until someone splits.
+final aiSplitServiceProvider = FutureProvider<AiSplitService>((ref) => createAiSplitService());
+
 final handoffPolicyProvider = Provider(
   (ref) => HandoffPolicy(ref.watch(upiPlatformProvider)),
 );
@@ -47,6 +56,13 @@ final paymentsRepoProvider = Provider(
 );
 final tagsRepoProvider = Provider(
   (ref) => TagsRepository(ref.watch(databaseProvider)),
+);
+final splitRepoProvider = Provider(
+  (ref) => SplitRepository(
+    ref.watch(databaseProvider),
+    ref.watch(paymentsRepoProvider),
+    clock: ref.watch(clockProvider),
+  ),
 );
 final settingsRepoProvider = Provider(
   (ref) => SettingsRepository(ref.watch(databaseProvider)),
@@ -126,3 +142,16 @@ final currentBudgetsProvider = Provider<AsyncValue<List<TagBudget>>>((ref) {
       if (t.hasBudget) TagBudget(t, byTag[t.id] ?? 0),
   ]);
 });
+
+/// Splits with money to collect or to pay, newest first.
+final openSplitsProvider = StreamProvider<List<OpenSplit>>(
+  (ref) => ref.watch(splitRepoProvider).watchOpen(),
+);
+
+final splitBillProvider = StreamProvider.family<SavedSplit?, int>(
+  (ref, billId) => ref.watch(splitRepoProvider).watchBill(billId),
+);
+
+final billIdForPaymentProvider = StreamProvider.family<int?, int>(
+  (ref, paymentId) => ref.watch(splitRepoProvider).watchBillIdForPayment(paymentId),
+);

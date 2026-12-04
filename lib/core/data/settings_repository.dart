@@ -13,6 +13,7 @@ class AppSettings {
     this.onboarded = false,
     this.lastBackupAt,
     this.backupNudgeDismissed = false,
+    this.myUpiId,
   });
 
   /// Off hides the camera panel on the payment screen entirely.
@@ -29,6 +30,9 @@ class AppSettings {
   final DateTime? lastBackupAt;
   final bool backupNudgeDismissed;
 
+  /// The person's own UPI ID, for the pay-me QR in split shares.
+  final String? myUpiId;
+
   static AppSettings fromMap(Map<String, String> m) => AppSettings(
     photoOnPayment: m[_K.photo] != 'false',
     preferredUpiApp: m[_K.upiApp],
@@ -41,6 +45,7 @@ class AppSettings {
     onboarded: m[_K.onboarded] == 'true',
     lastBackupAt: DateTime.tryParse(m[_K.lastBackup] ?? ''),
     backupNudgeDismissed: m[_K.backupNudge] == 'true',
+    myUpiId: m[_K.myUpi],
   );
 }
 
@@ -53,6 +58,7 @@ abstract final class _K {
   static const onboarded = 'onboarded';
   static const lastBackup = 'last_backup_at';
   static const backupNudge = 'backup_nudge_dismissed';
+  static const myUpi = 'my_upi_id';
   static const aiSplitsDay = 'ai_splits_day';
   static const aiSplitsCount = 'ai_splits_count';
 }
@@ -91,6 +97,8 @@ class SettingsRepository {
   Future<void> setLastBackupAt(DateTime at) =>
       _set(_K.lastBackup, at.toIso8601String());
   Future<void> dismissBackupNudge() => _set(_K.backupNudge, 'true');
+  Future<void> setMyUpiId(String? vpa) =>
+      _set(_K.myUpi, vpa == null || vpa.trim().isEmpty ? null : vpa.trim().toLowerCase());
 
   /// Counts AI splits per local day, for the 20-a-day cap. Returns the count
   /// after this one, or null if the cap was already reached (not counted).

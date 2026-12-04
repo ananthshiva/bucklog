@@ -15,6 +15,7 @@ import '../../core/widgets/payment_tile.dart';
 import '../../core/widgets/tag_widgets.dart';
 import 'widgets/backup_nudge.dart';
 import 'widgets/pending_card.dart';
+import 'widgets/splits_card.dart';
 
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
@@ -35,6 +36,7 @@ class HomeScreen extends ConsumerWidget {
             const SliverToBoxAdapter(child: PendingCard()),
             const SliverToBoxAdapter(child: BackupNudge()),
             const SliverToBoxAdapter(child: _BudgetsCard()),
+            const SliverToBoxAdapter(child: SplitsCard()),
             SliverToBoxAdapter(
               child: SectionHeader(
                 title: 'Recent',

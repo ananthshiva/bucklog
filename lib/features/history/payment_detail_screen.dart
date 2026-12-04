@@ -141,7 +141,9 @@ class _Detail extends ConsumerWidget {
                   ),
                   if (p.isSplit)
                     Text(
-                      'Your share ${formatRupees(p.mySharePaise)}',
+                      p.method == PaymentMethod.otherPaid
+                          ? 'Your share ${formatRupees(p.mySharePaise)} of a bill someone else paid'
+                          : 'Your share ${formatRupees(p.mySharePaise)}',
                       style: context.text.titleSmall?.copyWith(color: context.scheme.primary),
                     ),
                   if (p.refundedPaise > 0)
@@ -226,16 +228,24 @@ class _Detail extends ConsumerWidget {
                     Row(
                       children: [
                         Expanded(
-                          child: OutlinedButton.icon(
-                            onPressed: () => context.push(Routes.splitPayment(p.id)),
-                            icon: const Icon(Icons.call_split_rounded),
-                            label: const Text('Split bill'),
-                          ),
+                          child: switch (ref.watch(billIdForPaymentProvider(p.id)).value) {
+                            final int billId => FilledButton.tonalIcon(
+                              onPressed: () => context.push(Routes.splitBill(billId)),
+                              icon: const Icon(Icons.call_split_rounded),
+                              label: const Text('View split'),
+                            ),
+                            _ when p.method == PaymentMethod.otherPaid => const SizedBox.shrink(),
+                            _ => OutlinedButton.icon(
+                              onPressed: () => context.push(Routes.splitPayment(p.id)),
+                              icon: const Icon(Icons.call_split_rounded),
+                              label: const Text('Split bill'),
+                            ),
+                          },
                         ),
                         const SizedBox(width: Space.sm),
                         Expanded(
                           child: OutlinedButton.icon(
-                            onPressed: p.refundedPaise >= p.amountPaise
+                            onPressed: p.refundedPaise >= p.amountPaise || p.method == PaymentMethod.otherPaid
                                 ? null
                                 : () => showRefundSheet(context, ref, p),
                             icon: const Icon(Icons.undo_rounded),

@@ -2,6 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../split/share_split.dart' show editMyUpiId;
+
 import '../../app/providers.dart';
 import '../../app/routes.dart';
 import '../../core/data/settings_repository.dart';
@@ -55,6 +57,13 @@ class SettingsScreen extends ConsumerWidget {
                   subtitle: const Text('A live camera panel to snap the bill or item'),
                   value: s.photoOnPayment,
                   onChanged: repo.setPhotoOnPayment,
+                ),
+                ListTile(
+                  leading: const Icon(Icons.alternate_email_rounded),
+                  title: const Text('Your UPI ID'),
+                  subtitle: Text(s.myUpiId ?? 'Adds a pay-me QR when you share a split'),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => editMyUpiId(context, ref),
                 ),
               ],
             ),

@@ -161,6 +161,16 @@ class PaymentFormController extends ChangeNotifier {
     notifyListeners();
   }
 
+  int? _settlesShareId;
+
+  /// Paying someone back for a split share: prefills the amount and note,
+  /// and links the payment so the share isn't counted twice.
+  void setPayBack({required int shareId, required int amountPaise, required String note}) {
+    _settlesShareId = shareId;
+    setAmountText(paiseToEditable(amountPaise));
+    setNote(note);
+  }
+
   void setMethod(PaymentMethod m) {
     _method = m;
     notifyListeners();
@@ -219,7 +229,7 @@ class PaymentFormController extends ChangeNotifier {
       rawQr: _qr?.raw ?? o?.rawQr,
       upiApp: upiApp ?? o?.upiApp,
       handoffMethod: handoff,
-      settlesShareId: o?.settlesShareId,
+      settlesShareId: o?.settlesShareId ?? _settlesShareId,
     );
   }
 }

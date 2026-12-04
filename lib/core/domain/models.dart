@@ -6,7 +6,10 @@ import 'package:collection/collection.dart';
 
 enum PaymentMethod {
   upi,
-  cash;
+  cash,
+
+  /// Someone else paid a bill the person shared in; only their share counts.
+  otherPaid;
 
   static PaymentMethod parse(String s) =>
       PaymentMethod.values.firstWhere((m) => m.name == s, orElse: () => upi);
@@ -14,6 +17,7 @@ enum PaymentMethod {
   String get label => switch (this) {
     PaymentMethod.upi => 'UPI',
     PaymentMethod.cash => 'Cash',
+    PaymentMethod.otherPaid => 'Paid by someone else',
   };
 }
 
@@ -219,4 +223,11 @@ class UnconfirmedPayment extends PendingItem {
 /// "Add details to ₹120 at chai stall"
 class PaymentWithoutTag extends PendingItem {
   const PaymentWithoutTag(super.payment);
+}
+
+/// "Check the bill for ₹1,200 at Toit": a split bill whose items didn't add
+/// up to its total, until the person fixes or accepts it.
+class BillMismatch extends PendingItem {
+  const BillMismatch(super.payment, this.billId);
+  final int billId;
 }

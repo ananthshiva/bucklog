@@ -74,6 +74,12 @@ class PendingItemTile extends ConsumerWidget {
         c.infoSoft,
         'Add details to ${formatRupees(p.amountPaise)} at ${p.payeeName}',
       ),
+      BillMismatch() => (
+        Icons.receipt_long_outlined,
+        c.warning,
+        c.warningSoft,
+        'Check the bill for ${formatRupees(p.amountPaise)} at ${p.payeeName}',
+      ),
     };
 
     return InkWell(
@@ -124,7 +130,7 @@ class PendingItemTile extends ConsumerWidget {
                   ),
                 ],
               ),
-              PaymentWithoutTag() => Icon(Icons.chevron_right_rounded, color: c.inkFaint),
+              PaymentWithoutTag() || BillMismatch() => Icon(Icons.chevron_right_rounded, color: c.inkFaint),
             },
           ],
         ),
@@ -153,6 +159,8 @@ class PendingItemTile extends ConsumerWidget {
         await resolveUnconfirmed(context, ref, payment);
       case PaymentWithoutTag(:final payment):
         await showTagQuickSheet(context, ref, payment);
+      case BillMismatch(:final billId):
+        await context.push(Routes.splitBill(billId));
     }
   }
 }

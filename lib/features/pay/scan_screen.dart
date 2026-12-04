@@ -29,10 +29,14 @@ class ScanScreen extends ConsumerStatefulWidget {
   const ScanScreen({
     super.key,
     this.purpose = ScanPurpose.pay,
+    this.payBack,
     this.openGallery = false,
   });
 
   final ScanPurpose purpose;
+
+  /// Set when scanning to pay someone back for a split share.
+  final PayBack? payBack;
 
   /// Go straight to the photo picker (Home's "QR from photo").
   final bool openGallery;
@@ -126,7 +130,7 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
     final location = ref.read(locationServiceProvider).capture();
     context.pushReplacement(
       Routes.pay,
-      extra: PaymentScreenArgs.pay(qr: qr, location: location),
+      extra: PaymentScreenArgs.pay(qr: qr, location: location, payBack: widget.payBack),
     );
   }
 

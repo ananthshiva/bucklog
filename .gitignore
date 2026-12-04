@@ -49,3 +49,4 @@ app.*.map.json
 
 # Design-review screenshots (regenerate with flutter test tool/screenshots --update-goldens)
 /tool/screenshots/out/
+/firebase.json

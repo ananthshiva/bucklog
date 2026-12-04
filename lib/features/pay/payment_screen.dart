@@ -23,12 +23,38 @@ import 'scan_screen.dart';
 import 'upi_app_picker.dart';
 import 'widgets/camera_panel.dart';
 
+/// Paying someone back for a share of a bill they paid.
+class PayBack {
+  const PayBack({
+    required this.shareId,
+    required this.amountPaise,
+    required this.note,
+  });
+  final int shareId;
+  final int amountPaise;
+  final String note;
+}
+
 class PaymentScreenArgs {
-  const PaymentScreenArgs._(this.mode, {this.qr, this.location, this.paymentId});
+  const PaymentScreenArgs._(
+    this.mode, {
+    this.qr,
+    this.location,
+    this.paymentId,
+    this.payBack,
+  });
 
   /// Scan and pay.
-  const PaymentScreenArgs.pay({required UpiQr qr, Future<GeoPoint?>? location})
-    : this._(PaymentFormMode.pay, qr: qr, location: location);
+  const PaymentScreenArgs.pay({
+    required UpiQr qr,
+    Future<GeoPoint?>? location,
+    PayBack? payBack,
+  }) : this._(
+         PaymentFormMode.pay,
+         qr: qr,
+         location: location,
+         payBack: payBack,
+       );
 
   /// Record a past or cash payment.
   const PaymentScreenArgs.record() : this._(PaymentFormMode.record);
@@ -41,6 +67,7 @@ class PaymentScreenArgs {
   final UpiQr? qr;
   final Future<GeoPoint?>? location;
   final int? paymentId;
+  final PayBack? payBack;
 }
 
 /// The payment screen: payee, amount, tags (+ budget warning), comment,
@@ -97,6 +124,16 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
       _payee.text = _form.payeeName;
       return;
     }
+    final back = widget.args.payBack;
+    if (back != null) {
+      _form.setPayBack(
+        shareId: back.shareId,
+        amountPaise: back.amountPaise,
+        note: back.note,
+      );
+      _amount.text = _form.amountText;
+      _note.text = _form.note;
+    }
     final qr = widget.args.qr;
     if (qr != null) await _suggestFor(qr.payeeVpa, qr.merchantCode);
     final location = widget.args.location;
@@ -147,7 +184,10 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
 
   // ------------------------------------------------------------------ submit
 
-  Future<void> _pay({bool chooseApp = false, bool openAppInstead = false}) async {
+  Future<void> _pay({
+    bool chooseApp = false,
+    bool openAppInstead = false,
+  }) async {
     if (!_form.canSubmit || _busy) {
       if (!_form.hasValidAmount) _amountFocus.requestFocus();
       return;
@@ -196,11 +236,15 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
         case PayOutcome.pending:
           context.pop();
           messenger.showSnackBar(
-            const SnackBar(content: Text('Saved in Pending. Confirm it when you know.')),
+            const SnackBar(
+              content: Text('Saved in Pending. Confirm it when you know.'),
+            ),
           );
         case PayOutcome.discarded:
           context.pop();
-          messenger.showSnackBar(const SnackBar(content: Text('Payment discarded')));
+          messenger.showSnackBar(
+            const SnackBar(content: Text('Payment discarded')),
+          );
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -226,15 +270,20 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
         if (mounted) context.pop();
         messenger.showSnackBar(const SnackBar(content: Text('Changes saved')));
       } else {
-        final id = await repo.create(_form.toDraft(status: PaymentStatus.confirmed));
+        final id = await repo.create(
+          _form.toDraft(status: PaymentStatus.confirmed),
+        );
         _photoCommitted = true;
         if (mounted) context.pop();
         messenger.showSnackBar(
           SnackBar(
-            content: Text('Saved ${formatRupees(_form.amountPaise!)} to ${_form.displayPayeeName}'),
+            content: Text(
+              'Saved ${formatRupees(_form.amountPaise!)} to ${_form.displayPayeeName}',
+            ),
             action: SnackBarAction(
               label: 'View',
-              onPressed: () => rootNavigatorKey.currentContext?.push(Routes.payment(id)),
+              onPressed: () =>
+                  rootNavigatorKey.currentContext?.push(Routes.payment(id)),
             ),
           ),
         );
@@ -260,7 +309,9 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
     _form.setLocationStatus(LocationStatus.capturing);
     final point = await ref.read(locationServiceProvider).capture();
     if (!mounted) return;
-    final label = point == null ? null : await ref.read(paymentsRepoProvider).nearbyPlaceLabel(point);
+    final label = point == null
+        ? null
+        : await ref.read(paymentsRepoProvider).nearbyPlaceLabel(point);
     if (!mounted) return;
     _form.setLocation(point, placeLabel: label);
     if (point == null) {
@@ -284,7 +335,10 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
           onSubmitted: (v) => Navigator.pop(context, v),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
           TextButton(
             onPressed: () => Navigator.pop(context, controller.text),
             child: const Text('Save'),
@@ -329,7 +383,10 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
       PaymentFormMode.edit => 'Edit payment',
     };
     if (_mode == PaymentFormMode.edit && _form.original == null) {
-      return Scaffold(appBar: AppBar(), body: const Center(child: CircularProgressIndicator()));
+      return Scaffold(
+        appBar: AppBar(),
+        body: const Center(child: CircularProgressIndicator()),
+      );
     }
 
     return Scaffold(
@@ -345,7 +402,12 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
         behavior: HitTestBehavior.translucent,
         onTap: () => FocusScope.of(context).unfocus(),
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(Space.page, 0, Space.page, Space.xxl),
+          padding: const EdgeInsets.fromLTRB(
+            Space.page,
+            0,
+            Space.page,
+            Space.xxl,
+          ),
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           children: [
             if (_mode == PaymentFormMode.pay)
@@ -368,7 +430,12 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
               onChanged: _form.setNote,
               textCapitalization: TextCapitalization.sentences,
               maxLength: 280,
-              buildCounter: (_, {required currentLength, required isFocused, maxLength}) => null,
+              buildCounter: (
+                _, {
+                required currentLength,
+                required isFocused,
+                maxLength,
+              }) => null,
               decoration: const InputDecoration(
                 hintText: 'What was it for? (optional)',
                 prefixIcon: Icon(Icons.notes_rounded),
@@ -447,7 +514,9 @@ class _PayeeHeader extends StatelessWidget {
                   Flexible(
                     child: Text(
                       form.payeeVpa ?? '',
-                      style: context.text.bodySmall?.copyWith(color: c.inkMuted),
+                      style: context.text.bodySmall?.copyWith(
+                        color: c.inkMuted,
+                      ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -457,7 +526,9 @@ class _PayeeHeader extends StatelessWidget {
                     label: form.isMerchant ? 'Shop' : 'Person',
                     color: c.inkMuted,
                     background: c.sunken,
-                    icon: form.isMerchant ? Icons.storefront_rounded : Icons.person_rounded,
+                    icon: form.isMerchant
+                        ? Icons.storefront_rounded
+                        : Icons.person_rounded,
                   ),
                 ],
               ),
@@ -470,7 +541,11 @@ class _PayeeHeader extends StatelessWidget {
 }
 
 class _PayeeField extends ConsumerStatefulWidget {
-  const _PayeeField({required this.controller, required this.form, required this.onScan});
+  const _PayeeField({
+    required this.controller,
+    required this.form,
+    required this.onScan,
+  });
   final TextEditingController controller;
   final PaymentFormController form;
   final VoidCallback onScan;
@@ -500,24 +575,25 @@ class _PayeeFieldState extends ConsumerState<_PayeeField> {
         return ref.read(paymentsRepoProvider).searchPayees(value.text);
       },
       onSelected: form.setPayee,
-      fieldViewBuilder: (context, textController, focusNode, onSubmit) => TextField(
-        controller: textController,
-        focusNode: focusNode,
-        onChanged: form.setPayeeName,
-        textCapitalization: TextCapitalization.words,
-        textInputAction: TextInputAction.next,
-        decoration: InputDecoration(
-          labelText: 'Paid to',
-          hintText: 'Shop, person or UPI ID',
-          prefixIcon: const Icon(Icons.storefront_outlined),
-          helperText: form.payeeVpa,
-          suffixIcon: IconButton(
-            tooltip: 'Scan their QR (no payment)',
-            icon: const Icon(Icons.qr_code_scanner_rounded),
-            onPressed: widget.onScan,
+      fieldViewBuilder: (context, textController, focusNode, onSubmit) =>
+          TextField(
+            controller: textController,
+            focusNode: focusNode,
+            onChanged: form.setPayeeName,
+            textCapitalization: TextCapitalization.words,
+            textInputAction: TextInputAction.next,
+            decoration: InputDecoration(
+              labelText: 'Paid to',
+              hintText: 'Shop, person or UPI ID',
+              prefixIcon: const Icon(Icons.storefront_outlined),
+              helperText: form.payeeVpa,
+              suffixIcon: IconButton(
+                tooltip: 'Scan their QR (no payment)',
+                icon: const Icon(Icons.qr_code_scanner_rounded),
+                onPressed: widget.onScan,
+              ),
+            ),
           ),
-        ),
-      ),
       optionsViewBuilder: (context, onSelected, options) => Align(
         alignment: Alignment.topLeft,
         child: Material(
@@ -589,7 +665,10 @@ class _AmountField extends StatelessWidget {
               hintText: '0',
               hintStyle: style?.copyWith(color: c.inkFaint),
               prefixText: '₹',
-              prefixStyle: style?.copyWith(fontSize: (style.fontSize ?? 48) * 0.6, color: c.inkMuted),
+              prefixStyle: style?.copyWith(
+                fontSize: (style.fontSize ?? 48) * 0.6,
+                color: c.inkMuted,
+              ),
             ),
           ),
         ),
@@ -611,7 +690,10 @@ class _AmountFormatter extends TextInputFormatter {
   static final _ok = RegExp(r'^\d{0,9}(\.\d{0,2})?$');
 
   @override
-  TextEditingValue formatEditUpdate(TextEditingValue oldValue, TextEditingValue newValue) {
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
     var t = newValue.text;
     if (t.startsWith('.')) t = '0$t';
     if (!_ok.hasMatch(t)) return oldValue;
@@ -685,7 +767,11 @@ class _BudgetWarningLine extends ConsumerWidget {
     if (ledger == null) return const SizedBox(height: Space.xs);
     final original = form.original;
     final spentSoFar = ledger.counted
-        .where((e) => e.payment.primaryTag?.id == tag.id && e.payment.id != original?.id)
+        .where(
+          (e) =>
+              e.payment.primaryTag?.id == tag.id &&
+              e.payment.id != original?.id,
+        )
         .fold<int>(0, (s, e) => s + e.netPaise);
     final w = warningFor(
       primaryTag: tag,
@@ -708,9 +794,14 @@ class _BudgetWarningLine extends ConsumerWidget {
           : Container(
               key: ValueKey(w.level),
               margin: const EdgeInsets.only(top: Space.sm),
-              padding: const EdgeInsets.symmetric(horizontal: Space.md, vertical: Space.sm),
+              padding: const EdgeInsets.symmetric(
+                horizontal: Space.md,
+                vertical: Space.sm,
+              ),
               decoration: BoxDecoration(
-                color: w.level == BudgetLevel.over ? c.dangerSoft : c.warningSoft,
+                color: w.level == BudgetLevel.over
+                    ? c.dangerSoft
+                    : c.warningSoft,
                 borderRadius: Radii.field,
               ),
               child: Row(
@@ -731,7 +822,9 @@ class _BudgetWarningLine extends ConsumerWidget {
                           : '${tag.name} will be at ${(100 * w.spentAfterPaise / w.limitPaise).round()}% '
                                 'of its budget · ${formatRupees(w.remainingAfterPaise)} left',
                       style: context.text.bodySmall?.copyWith(
-                        color: w.level == BudgetLevel.over ? c.danger : c.warning,
+                        color: w.level == BudgetLevel.over
+                            ? c.danger
+                            : c.warning,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
@@ -752,28 +845,53 @@ class _PlaceLine extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final (icon, text, tappable) = switch (form.locationStatus) {
-      LocationStatus.capturing => (Icons.my_location_rounded, 'Finding where you are…', false),
+      LocationStatus.capturing => (
+        Icons.my_location_rounded,
+        'Finding where you are…',
+        false,
+      ),
       LocationStatus.captured => (
         Icons.place_rounded,
         form.placeLabel ?? 'Place saved · tap to name it',
         true,
       ),
-      LocationStatus.unavailable => (Icons.location_off_outlined, 'No location for this one', false),
-      LocationStatus.none => (Icons.location_off_outlined, 'No location', false),
+      LocationStatus.unavailable => (
+        Icons.location_off_outlined,
+        'No location for this one',
+        false,
+      ),
+      LocationStatus.none => (
+        Icons.location_off_outlined,
+        'No location',
+        false,
+      ),
     };
     return InkWell(
       onTap: tappable ? onTap : null,
       borderRadius: Radii.field,
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: Space.sm, horizontal: Space.xs),
+        padding: const EdgeInsets.symmetric(
+          vertical: Space.sm,
+          horizontal: Space.xs,
+        ),
         child: Row(
           children: [
-            Icon(icon, size: 18, color: form.locationStatus == LocationStatus.captured ? context.scheme.primary : c.inkFaint),
+            Icon(
+              icon,
+              size: 18,
+              color: form.locationStatus == LocationStatus.captured
+                  ? context.scheme.primary
+                  : c.inkFaint,
+            ),
             const SizedBox(width: Space.sm),
             Expanded(
-              child: Text(text, style: context.text.bodySmall?.copyWith(color: c.inkMuted)),
+              child: Text(
+                text,
+                style: context.text.bodySmall?.copyWith(color: c.inkMuted),
+              ),
             ),
-            if (tappable) Icon(Icons.edit_outlined, size: 16, color: c.inkFaint),
+            if (tappable)
+              Icon(Icons.edit_outlined, size: 16, color: c.inkFaint),
           ],
         ),
       ),
@@ -810,21 +928,40 @@ class _RecordDetails extends StatelessWidget {
           ),
           const Divider(indent: Space.lg, endIndent: Space.lg),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: Space.lg, vertical: Space.md),
+            padding: const EdgeInsets.symmetric(
+              horizontal: Space.lg,
+              vertical: Space.md,
+            ),
             child: Row(
               children: [
                 Icon(Icons.account_balance_wallet_outlined, color: c.inkMuted),
                 const SizedBox(width: Space.lg),
-                Expanded(child: Text('Paid by', style: context.text.bodyLarge?.copyWith(fontWeight: FontWeight.w600))),
-                SegmentedButton<PaymentMethod>(
-                  showSelectedIcon: false,
-                  segments: const [
-                    ButtonSegment(value: PaymentMethod.upi, label: Text('UPI')),
-                    ButtonSegment(value: PaymentMethod.cash, label: Text('Cash')),
-                  ],
-                  selected: {form.method},
-                  onSelectionChanged: (s) => form.setMethod(s.first),
+                Expanded(
+                  child: Text(
+                    'Paid by',
+                    style: context.text.bodyLarge?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                 ),
+                if (form.method == PaymentMethod.otherPaid)
+                  Text('Someone else', style: context.text.bodyLarge)
+                else
+                  SegmentedButton<PaymentMethod>(
+                    showSelectedIcon: false,
+                    segments: const [
+                      ButtonSegment(
+                        value: PaymentMethod.upi,
+                        label: Text('UPI'),
+                      ),
+                      ButtonSegment(
+                        value: PaymentMethod.cash,
+                        label: Text('Cash'),
+                      ),
+                    ],
+                    selected: {form.method},
+                    onSelectionChanged: (s) => form.setMethod(s.first),
+                  ),
               ],
             ),
           ),
@@ -833,7 +970,9 @@ class _RecordDetails extends StatelessWidget {
             LocationStatus.captured => ListTile(
               leading: Icon(Icons.place_rounded, color: context.scheme.primary),
               title: Text(form.placeLabel ?? 'Place saved'),
-              subtitle: Text(form.placeLabel == null ? 'Tap to name it' : 'Where'),
+              subtitle: Text(
+                form.placeLabel == null ? 'Tap to name it' : 'Where',
+              ),
               onTap: onNamePlace,
               trailing: IconButton(
                 tooltip: 'Remove place',
@@ -845,7 +984,10 @@ class _RecordDetails extends StatelessWidget {
               leading: SizedBox(
                 width: 24,
                 height: 24,
-                child: Padding(padding: EdgeInsets.all(3), child: CircularProgressIndicator(strokeWidth: 2)),
+                child: Padding(
+                  padding: EdgeInsets.all(3),
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
               ),
               title: Text('Finding where you are…'),
             ),
@@ -887,7 +1029,9 @@ class _BottomBar extends ConsumerWidget {
     if (mode == PaymentFormMode.pay) {
       final settings = ref.watch(settingsProvider).value;
       final apps = ref.watch(installedUpiAppsProvider).value ?? const [];
-      final app = apps.where((a) => a.package == settings?.preferredUpiApp).firstOrNull;
+      final app = apps
+          .where((a) => a.package == settings?.preferredUpiApp)
+          .firstOrNull;
       body = Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -901,12 +1045,17 @@ class _BottomBar extends ConsumerWidget {
                 : null,
             child: FilledButton(
               onPressed: enabled ? onPay : null,
-              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(58)),
+              style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(58),
+              ),
               child: busy
                   ? const SizedBox(
                       width: 22,
                       height: 22,
-                      child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white),
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2.5,
+                        color: Colors.white,
+                      ),
                     )
                   : Row(
                       mainAxisAlignment: MainAxisAlignment.center,
@@ -930,7 +1079,9 @@ class _BottomBar extends ConsumerWidget {
             children: [
               TextButton(
                 onPressed: enabled ? onOpenApp : null,
-                child: Text('Pay inside ${app?.shortName ?? 'UPI app'} instead'),
+                child: Text(
+                  'Pay inside ${app?.shortName ?? 'UPI app'} instead',
+                ),
               ),
               Text('·', style: TextStyle(color: c.inkFaint)),
               TextButton(
@@ -945,7 +1096,9 @@ class _BottomBar extends ConsumerWidget {
       body = FilledButton(
         onPressed: enabled ? onSave : null,
         style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(58)),
-        child: Text(mode == PaymentFormMode.edit ? 'Save changes' : 'Save payment'),
+        child: Text(
+          mode == PaymentFormMode.edit ? 'Save changes' : 'Save payment',
+        ),
       );
     }
     return DecoratedBox(

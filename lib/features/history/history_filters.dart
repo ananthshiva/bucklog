@@ -81,7 +81,11 @@ class HistoryFilterBar extends ConsumerWidget {
           ),
           const SizedBox(width: Space.sm),
           _FilterChip(
-            label: f.method?.label ?? 'UPI or cash',
+            label: switch (f.method) {
+              null => 'How paid',
+              PaymentMethod.otherPaid => 'Paid by others',
+              final m => m.label,
+            },
             icon: Icons.account_balance_wallet_outlined,
             active: f.method != null,
             onTap: () => n.set(
@@ -89,7 +93,8 @@ class HistoryFilterBar extends ConsumerWidget {
                 method: () => switch (f.method) {
                   null => PaymentMethod.upi,
                   PaymentMethod.upi => PaymentMethod.cash,
-                  PaymentMethod.cash => null,
+                  PaymentMethod.cash => PaymentMethod.otherPaid,
+                  PaymentMethod.otherPaid => null,
                 },
               ),
             ),

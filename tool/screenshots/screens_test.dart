@@ -197,4 +197,31 @@ void main() {
       await t.pump(const Duration(milliseconds: 50));
     }
   }));
+  Future<void> settle(WidgetTester t) async {
+    for (var i = 0; i < 20; i++) {
+      await t.pump(const Duration(milliseconds: 50));
+    }
+  }
+
+  testWidgets('split start', (t) => shoot(t, '18-split-start', location: '/split?payment=17'));
+  testWidgets('split items', (t) => shoot(t, '19-split-items', location: '/split?payment=17', then: (t) async {
+    await t.tap(find.text('No bill? Split the amount'));
+    await settle(t);
+  }));
+  testWidgets('split instruction', (t) => shoot(t, '20-split-instruction', location: '/split?payment=17', then: (t) async {
+    await t.tap(find.text('No bill? Split the amount'));
+    await settle(t);
+    await t.tap(find.text('Next: who had what'));
+    await settle(t);
+  }));
+  testWidgets('split review', (t) => shoot(t, '21-split-review', location: '/split?payment=17', then: (t) async {
+    await t.tap(find.text('No bill? Split the amount'));
+    await settle(t);
+    await t.tap(find.text('Next: who had what'));
+    await settle(t);
+    await t.tap(find.text('Split it myself'));
+    await settle(t);
+  }));
+  testWidgets('split saved', (t) => shoot(t, '22-split-bill', location: '/splits/1'));
+  testWidgets('split to pay', (t) => shoot(t, '23-split-to-pay', location: '/splits/2'));
 }

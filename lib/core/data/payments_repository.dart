@@ -8,6 +8,7 @@ import '../db/database.dart';
 import '../domain/budget.dart';
 import '../domain/models.dart';
 import 'tags_repository.dart';
+import 'watch.dart';
 
 /// Everything needed to save or edit a payment.
 class PaymentDraft {
@@ -154,43 +155,8 @@ class PaymentsRepository {
 
   // ---------------------------------------------------------------- reading
 
-  /// Emits [load]'s result now and again whenever one of [tables] changes.
-  Stream<T> _watch<T>(Future<T> Function() load, Set<ResultSetImplementation> tables) {
-    late StreamController<T> controller;
-    StreamSubscription<void>? sub;
-    var dirty = false;
-    var loading = false;
-
-    Future<void> run() async {
-      if (loading) {
-        dirty = true;
-        return;
-      }
-      loading = true;
-      try {
-        do {
-          dirty = false;
-          final v = await load();
-          if (!controller.isClosed) controller.add(v);
-        } while (dirty && !controller.isClosed);
-      } catch (e, s) {
-        if (!controller.isClosed) controller.addError(e, s);
-      } finally {
-        loading = false;
-      }
-    }
-
-    controller = StreamController<T>(
-      onListen: () {
-        run();
-        sub = _db
-            .tableUpdates(TableUpdateQuery.onAllTables(tables))
-            .listen((_) => run());
-      },
-      onCancel: () => sub?.cancel(),
-    );
-    return controller.stream;
-  }
+  Stream<T> _watch<T>(Future<T> Function() load, Set<ResultSetImplementation> tables) =>
+      watchTables(_db, load, tables);
 
   late final Set<ResultSetImplementation> _paymentTables = {
     _db.payments,
@@ -400,11 +366,20 @@ class PaymentsRepository {
           )
           ..orderBy([(p) => OrderingTerm.desc(p.paidAt)]))
         .get();
+    final mismatchRows = await (_db.select(_db.bills).join([
+      innerJoin(_db.payments, _db.payments.id.equalsExp(_db.bills.paymentId)),
+    ])
+          ..where(_db.bills.mismatchOpen & _live(_db.payments))
+          ..orderBy([OrderingTerm.desc(_db.payments.paidAt)]))
+        .get();
+    final mismatchPayments = await _hydrate([for (final r in mismatchRows) r.readTable(_db.payments)]);
     return [
       for (final p in await _hydrate(unconfirmedRows)) UnconfirmedPayment(p),
       for (final p in await _hydrate(untaggedRows)) PaymentWithoutTag(p),
+      for (var i = 0; i < mismatchRows.length; i++)
+        BillMismatch(mismatchPayments[i], mismatchRows[i].readTable(_db.bills).id),
     ];
-  }, _paymentTables);
+  }, {..._paymentTables, _db.bills});
 
   /// The ledger for a budget period: payments made in it, and refunds of
   /// those payments (whenever the refund was recorded).
@@ -638,9 +613,21 @@ class PaymentsRepository {
     return _db.transaction(() async {
       final now = _now();
       final payeeId = await _upsertPayee(d, d.tagIds.firstOrNull);
-      await (_db.update(
-        _db.payments,
-      )..where((p) => p.id.equals(id))).write(_companion(d, payeeId, now));
+      final old = await (_db.select(_db.payments)..where((p) => p.id.equals(id))).getSingle();
+      var c = _companion(d, payeeId, now);
+      // The edit form doesn't carry split details: keep the person's share of
+      // a split bill (scaled if the amount changed) and any settle link.
+      if (d.mySharePaise == null && old.mySharePaise != old.amountPaise && old.amountPaise > 0) {
+        c = c.copyWith(
+          mySharePaise: Value(
+            old.amountPaise == d.amountPaise
+                ? old.mySharePaise
+                : (old.mySharePaise * d.amountPaise / old.amountPaise).round().clamp(0, d.amountPaise),
+          ),
+        );
+      }
+      if (d.settlesShareId == null) c = c.copyWith(settlesShareId: const Value.absent());
+      await (_db.update(_db.payments)..where((p) => p.id.equals(id))).write(c);
       await _writeTags(id, d.tagIds);
     });
   }
@@ -663,10 +650,18 @@ class PaymentsRepository {
       );
 
   /// "Yes, it went through."
-  Future<void> confirm(int id) => _touch(
-    id,
-    PaymentsCompanion(status: Value(PaymentStatus.confirmed.name)),
-  );
+  /// "Yes, it went through". A pay-back marks the split share it settles
+  /// as paid.
+  Future<void> confirm(int id) => _db.transaction(() async {
+    await _touch(id, PaymentsCompanion(status: Value(PaymentStatus.confirmed.name)));
+    final row = await (_db.select(_db.payments)..where((p) => p.id.equals(id))).getSingleOrNull();
+    final shareId = row?.settlesShareId;
+    if (shareId != null) {
+      await (_db.update(_db.splitShares)..where((s) => s.id.equals(shareId))).write(
+        const SplitSharesCompanion(paidCount: Value(1)),
+      );
+    }
+  });
 
   /// "No" — kept as failed so the attempt is not lost; hidden from lists.
   Future<void> markFailed(int id) => _touch(

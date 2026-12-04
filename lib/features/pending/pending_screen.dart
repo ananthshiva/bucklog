@@ -33,6 +33,7 @@ class PendingScreen extends ConsumerWidget {
           }
           final unconfirmed = items.whereType<UnconfirmedPayment>().toList();
           final untagged = items.whereType<PaymentWithoutTag>().toList();
+          final bills = items.whereType<BillMismatch>().toList();
           return ListView(
             padding: const EdgeInsets.only(bottom: Space.xxxl),
             children: [
@@ -53,6 +54,13 @@ class PendingScreen extends ConsumerWidget {
                   ),
                 ),
                 _Group(items: untagged),
+              ],
+              if (bills.isNotEmpty) ...[
+                SectionHeader(
+                  title: 'Bills that don\'t add up',
+                  trailing: CountBadge(count: bills.length),
+                ),
+                _Group(items: bills),
               ],
             ],
           );

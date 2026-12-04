@@ -14,6 +14,7 @@ import '../features/onboarding/onboarding_screen.dart';
 import '../features/settings/backup_screen.dart';
 import '../features/settings/privacy_screen.dart';
 import '../features/settings/settings_screen.dart';
+import '../features/split/split_bill_screen.dart';
 import '../features/split/split_screen.dart';
 import 'routes.dart';
 import 'shell.dart';
@@ -66,6 +67,7 @@ GoRouter buildRouter({String initialLocation = Routes.home}) => GoRouter(
         fullscreenDialog: true,
         child: ScanScreen(
           purpose: s.extra is ScanPurpose ? s.extra! as ScanPurpose : ScanPurpose.pay,
+          payBack: s.extra is PayBack ? s.extra! as PayBack : null,
           openGallery: s.uri.queryParameters['gallery'] == '1',
         ),
       ),
@@ -135,6 +137,11 @@ GoRouter buildRouter({String initialLocation = Routes.home}) => GoRouter(
       path: Routes.splitNew,
       parentNavigatorKey: rootNavigatorKey,
       builder: (_, s) => SplitScreen(paymentId: _int(s.uri.queryParameters['payment'])),
+    ),
+    GoRoute(
+      path: '/splits/:id',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (_, s) => SplitBillScreen(billId: int.parse(s.pathParameters['id']!)),
     ),
   ],
 );
