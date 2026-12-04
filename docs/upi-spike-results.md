@@ -39,15 +39,31 @@ Personal QR (GPay, `@okicici`, `aid`), no amount in QR, ₹1 added by the spike,
 | Paytm (×2) | 10.86.13 | Refused / warned | `RESULT_CANCELED`, no data |
 | PhonePe | 26.11.13.0 | Would not open the link (`ActivityNotFound` with package set) | – |
 
-- Real payments from Bucklog to a personal QR with the amount added were refused
-  by both GPay and Paytm. The exact message, and whether it came before or after
-  the PIN, is still to be confirmed.
+- Real payments from Bucklog to a personal QR were refused by both apps:
+  GPay said the maximum limit for this payee was reached, and Paytm Protect
+  warned the payment might be stopped. Switching to the minimal link didn't help.
+- The same friend received ₹1 when paid from GPay's own scanner, so the account
+  is fine. The block is on payments started by another app.
+- A charity QR got as far as the PIN, then failed after the PIN was entered.
+- This matches developer reports that GPay, PhonePe and Paytm block or limit
+  intent-launched payments to personal / small payees as an anti-fraud rule.
 - A refusal comes back exactly like the user backing out (`RESULT_CANCELED`, no
   data), so the app can't tell the two apart.
 - PhonePe is installed and detected, but doesn't answer a `upi://pay` intent
-  aimed at its package. It may need to be set up first; still to be checked.
+  aimed at its package. It isn't set up on this phone, which explains it.
 
-## Still to test (pay ₹1 for real, to a friend or a shop you trust)
+### Verdict so far
+
+The link handoff doesn't work for personal QRs and small payees, which is a lot
+of day-to-day UPI use. The plan's fallback becomes the main path for them:
+Bucklog records the payment, copies the UPI ID, opens the UPI app with no link,
+and the user pays there (re-scan or paste the UPI ID), then confirms on return.
+Round 3 checks whether proper shop QRs still work with the link.
+
+## Still to test (pay ₹1 for real)
+
+- A real shop QR (a store's GPay/PhonePe/Paytm business QR or soundbox QR) with **Pay with**
+- **Open app** fallback on the friend's QR: pay inside the app, come back, confirm
 
 - GPay and Paytm: personal QR, and merchant QR with the amount added
 - What each app returns after a successful payment
