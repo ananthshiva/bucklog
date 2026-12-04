@@ -60,11 +60,7 @@ class Attempt {
   String get cell =>
       '${merchant ? 'Merchant' : 'Personal'} · '
       '${amountInQr ? 'amount in QR' : 'amount added'}'
-      '${variant == 'minimal'
-          ? ' · minimal link'
-          : variant == 'open_app'
-          ? ' · opened app only'
-          : ''}';
+      '${variant == 'raw' ? '' : ' · $variant'}';
 
   Map<String, Object?> toJson() => {
     'id': id,

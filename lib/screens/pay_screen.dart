@@ -34,18 +34,48 @@ class _PayScreenState extends State<PayScreen> {
   int? get _paise =>
       qr.hasAmount ? qr.amountPaise : parseRupeesToPaise(_amount.text);
 
+  static const _variants = {
+    'raw': 'Raw QR (spec)',
+    'minimal': 'Minimal link',
+    'no_amount': 'No amount (type it in the app)',
+    'mode02': 'Raw + mode=02 (QR)',
+    'app_scheme': 'App-specific scheme',
+  };
+
   String? get _link {
     try {
-      return _variant == 'raw'
-          ? qr.buildLink(amountPaise: _paise)
-          : qr.buildMinimalLink(amountPaise: _paise);
+      switch (_variant) {
+        case 'minimal':
+          return qr.buildMinimalLink(amountPaise: _paise);
+        case 'no_amount':
+          return qr.raw;
+        case 'mode02':
+          final l = qr.buildLink(amountPaise: _paise);
+          return qr.params.containsKey('mode') ? l : '$l&mode=02&purpose=00';
+        default: // raw, app_scheme
+          return qr.buildLink(amountPaise: _paise);
+      }
     } on UpiQrException {
       return null;
     }
   }
 
+  /// For the app-specific variant, swap upi://pay for the app's own scheme.
+  String? _linkFor(UpiTarget target) {
+    final l = _link;
+    if (l == null || _variant != 'app_scheme') return l;
+    final scheme = switch (target.name) {
+      'GPay' => 'tez://upi/pay',
+      'PhonePe' => 'phonepe://pay',
+      'Paytm' => 'paytmmp://pay',
+      _ => null,
+    };
+    if (scheme == null) return l;
+    return l.replaceFirst(RegExp(r'^upi://pay', caseSensitive: false), scheme);
+  }
+
   Future<void> _pay(UpiTarget target, {bool openOnly = false}) async {
-    final link = _link;
+    final link = _linkFor(target);
     if (link == null || _busy) return;
     setState(() => _busy = true);
     final installed = widget.installed
@@ -59,7 +89,7 @@ class _PayScreenState extends State<PayScreen> {
       merchant: qr.isMerchant,
       signed: qr.isSigned,
       amountInQr: qr.hasAmount,
-      amountPaise: _paise!,
+      amountPaise: _paise ?? 0,
       variant: openOnly ? 'open_app' : _variant,
       link: link,
       rawQr: qr.raw,
@@ -136,13 +166,17 @@ class _PayScreenState extends State<PayScreen> {
           const SizedBox(height: 16),
           Text('Link sent to the UPI app', style: t.titleSmall),
           const SizedBox(height: 6),
-          SegmentedButton<String>(
-            segments: const [
-              ButtonSegment(value: 'raw', label: Text('Raw QR (spec)')),
-              ButtonSegment(value: 'minimal', label: Text('Minimal link')),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final e in _variants.entries)
+                ChoiceChip(
+                  label: Text(e.value),
+                  selected: _variant == e.key,
+                  onSelected: (_) => setState(() => _variant = e.key),
+                ),
             ],
-            selected: {_variant},
-            onSelectionChanged: (s) => setState(() => _variant = s.first),
           ),
           const SizedBox(height: 6),
           SelectableText(
