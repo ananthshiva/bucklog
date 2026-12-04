@@ -22,3 +22,12 @@ subprojects {
 tasks.register<Delete>("clean") {
     delete(rootProject.layout.buildDirectory)
 }
+
+// Android lint crashes on image_picker_android during release builds
+// (NoSuchMethodError in JavaDocParser, a lint tool bug, not our code).
+// Release lint isn't needed for a side-loaded spike, so skip it.
+subprojects {
+    tasks.matching { it.name.startsWith("lintVital") }.configureEach {
+        enabled = false
+    }
+}
