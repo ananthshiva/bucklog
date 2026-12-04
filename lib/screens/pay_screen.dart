@@ -1,0 +1,178 @@
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../data/attempt_log.dart';
+import '../domain/upi_qr.dart';
+import '../services/upi_launcher.dart';
+import 'confirm_sheet.dart';
+
+class PayScreen extends StatefulWidget {
+  const PayScreen({super.key, required this.qr, required this.installed});
+  final UpiQr qr;
+  final List<InstalledUpiApp> installed;
+
+  @override
+  State<PayScreen> createState() => _PayScreenState();
+}
+
+class _PayScreenState extends State<PayScreen> {
+  final _amount = TextEditingController();
+  final _launcher = UpiLauncher();
+  final _log = AttemptLog();
+  String _variant = 'raw';
+  bool _busy = false;
+
+  UpiQr get qr => widget.qr;
+
+  @override
+  void initState() {
+    super.initState();
+    if (qr.hasAmount) _amount.text = formatPaise(qr.amountPaise!);
+    _amount.addListener(() => setState(() {}));
+  }
+
+  int? get _paise =>
+      qr.hasAmount ? qr.amountPaise : parseRupeesToPaise(_amount.text);
+
+  String? get _link {
+    try {
+      return _variant == 'raw'
+          ? qr.buildLink(amountPaise: _paise)
+          : qr.buildMinimalLink(amountPaise: _paise);
+    } on UpiQrException {
+      return null;
+    }
+  }
+
+  Future<void> _pay(UpiTarget target) async {
+    final link = _link;
+    if (link == null || _busy) return;
+    setState(() => _busy = true);
+    final installed = widget.installed
+        .where((a) => a.package == target.package)
+        .firstOrNull;
+    final a = Attempt(
+      id: DateTime.now().microsecondsSinceEpoch.toString(),
+      at: DateTime.now(),
+      app: target.name,
+      appVersion: installed?.version ?? '',
+      merchant: qr.isMerchant,
+      signed: qr.isSigned,
+      amountInQr: qr.hasAmount,
+      amountPaise: _paise!,
+      variant: _variant,
+      link: link,
+      rawQr: qr.raw,
+    );
+    // Saved as pending before leaving, so it survives the app being killed.
+    await _log.save(a);
+    a.result = await _launcher.launch(link, target);
+    await _log.save(a);
+    if (!mounted) return;
+    setState(() => _busy = false);
+    await askDidItGoThrough(context, a, _log);
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            '${target.name}: ${a.outcome.label} · ${a.result!.summary}',
+          ),
+        ),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final link = _link;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Pay')),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Text(qr.payeeName ?? qr.payeeVpa, style: t.headlineSmall),
+          Text(qr.payeeVpa, style: t.bodyMedium),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              Chip(label: Text(qr.isMerchant ? 'Merchant QR' : 'Personal QR')),
+              if (qr.merchantCode != null)
+                Chip(label: Text('mc ${qr.merchantCode}')),
+              if (qr.isSigned) const Chip(label: Text('Signed')),
+              if (qr.txnRef != null) Chip(label: Text('tr ${qr.txnRef}')),
+              Chip(
+                label: Text(qr.hasAmount ? 'Amount in QR' : 'No amount in QR'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          TextField(
+            controller: _amount,
+            readOnly: qr.hasAmount,
+            autofocus: !qr.hasAmount,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            inputFormatters: [
+              FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
+            ],
+            style: t.headlineMedium,
+            decoration: InputDecoration(
+              prefixText: '₹ ',
+              labelText: 'Amount',
+              helperText: qr.hasAmount
+                  ? 'Fixed by the QR'
+                  : 'Use ₹1 for the test matrix',
+              border: const OutlineInputBorder(),
+            ),
+          ),
+          const SizedBox(height: 16),
+          Text('Link sent to the UPI app', style: t.titleSmall),
+          const SizedBox(height: 6),
+          SegmentedButton<String>(
+            segments: const [
+              ButtonSegment(value: 'raw', label: Text('Raw QR (spec)')),
+              ButtonSegment(value: 'minimal', label: Text('Minimal link')),
+            ],
+            selected: {_variant},
+            onSelectionChanged: (s) => setState(() => _variant = s.first),
+          ),
+          const SizedBox(height: 6),
+          SelectableText(
+            link ?? 'Enter an amount',
+            style: t.bodySmall?.copyWith(fontFamily: 'monospace'),
+          ),
+          const SizedBox(height: 16),
+          Text('Open in', style: t.titleSmall),
+          const SizedBox(height: 6),
+          for (final target in UpiTarget.all) _payButton(target),
+          const SizedBox(height: 4),
+          OutlinedButton.icon(
+            onPressed: link == null || _busy
+                ? null
+                : () => _pay(UpiTarget.chooser),
+            icon: const Icon(Icons.more_horiz),
+            label: const Text('Android chooser (any UPI app)'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _payButton(UpiTarget target) {
+    final installed = widget.installed.any((a) => a.package == target.package);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: FilledButton.tonal(
+        onPressed: _link == null || _busy ? null : () => _pay(target),
+        style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+        child: Text(
+          installed
+              ? 'Pay with ${target.name}'
+              : '${target.name} (not detected, try anyway)',
+        ),
+      ),
+    );
+  }
+}

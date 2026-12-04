@@ -1,0 +1,32 @@
+name: Build APK
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.1'
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test
+      # Release build signed with the debug key (see android/app/build.gradle.kts),
+      # good for side-loading onto test phones.
+      - run: flutter build apk --release
+      - uses: actions/upload-artifact@v7
+        with:
+          name: bucklog-upi-spike-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
