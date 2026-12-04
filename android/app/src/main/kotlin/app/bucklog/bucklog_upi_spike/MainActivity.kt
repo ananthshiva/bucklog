@@ -31,6 +31,7 @@ class MainActivity : FlutterActivity() {
                         call.argument<String>("package"),
                         result,
                     )
+                    "openApp" -> openApp(call.argument<String>("package")!!, result)
                     else -> result.notImplemented()
                 }
             }
@@ -87,6 +88,29 @@ class MainActivity : FlutterActivity() {
                 "opensUpiLinks" to byLink.contains(pkg),
                 "foundByPackage" to byPackage.contains(pkg),
             )
+        }
+    }
+
+    /**
+     * Fallback for QRs the UPI app refuses when handed a link: just open the
+     * app normally, so the user can pay with its own scanner or by UPI ID.
+     */
+    private fun openApp(pkg: String, result: MethodChannel.Result) {
+        val intent = packageManager.getLaunchIntentForPackage(pkg)
+        if (intent == null) {
+            result.error("not_found", "That UPI app isn't installed", null)
+            return
+        }
+        if (pending != null) {
+            result.error("busy", "A UPI app is already open", null)
+            return
+        }
+        try {
+            pending = result
+            startActivityForResult(intent, requestCode)
+        } catch (e: Exception) {
+            pending = null
+            result.error("launch_failed", e.toString(), null)
         }
     }
 

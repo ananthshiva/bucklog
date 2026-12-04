@@ -59,7 +59,12 @@ class Attempt {
   /// Matrix column, e.g. "Merchant · amount in QR".
   String get cell =>
       '${merchant ? 'Merchant' : 'Personal'} · '
-      '${amountInQr ? 'amount in QR' : 'amount added'}${variant == 'minimal' ? ' · minimal link' : ''}';
+      '${amountInQr ? 'amount in QR' : 'amount added'}'
+      '${variant == 'minimal'
+          ? ' · minimal link'
+          : variant == 'open_app'
+          ? ' · opened app only'
+          : ''}';
 
   Map<String, Object?> toJson() => {
     'id': id,

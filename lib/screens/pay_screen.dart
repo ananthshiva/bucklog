@@ -44,7 +44,7 @@ class _PayScreenState extends State<PayScreen> {
     }
   }
 
-  Future<void> _pay(UpiTarget target) async {
+  Future<void> _pay(UpiTarget target, {bool openOnly = false}) async {
     final link = _link;
     if (link == null || _busy) return;
     setState(() => _busy = true);
@@ -60,13 +60,19 @@ class _PayScreenState extends State<PayScreen> {
       signed: qr.isSigned,
       amountInQr: qr.hasAmount,
       amountPaise: _paise!,
-      variant: _variant,
+      variant: openOnly ? 'open_app' : _variant,
       link: link,
       rawQr: qr.raw,
     );
     // Saved as pending before leaving, so it survives the app being killed.
     await _log.save(a);
-    a.result = await _launcher.launch(link, target);
+    if (openOnly) {
+      // Fallback path: copy the UPI ID, open the app, user pays inside it.
+      await Clipboard.setData(ClipboardData(text: qr.payeeVpa));
+      a.result = await _launcher.openApp(target);
+    } else {
+      a.result = await _launcher.launch(link, target);
+    }
     await _log.save(a);
     if (!mounted) return;
     setState(() => _busy = false);
@@ -162,16 +168,32 @@ class _PayScreenState extends State<PayScreen> {
 
   Widget _payButton(UpiTarget target) {
     final installed = widget.installed.any((a) => a.package == target.package);
+    final enabled = _link != null && !_busy;
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),
-      child: FilledButton.tonal(
-        onPressed: _link == null || _busy ? null : () => _pay(target),
-        style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-        child: Text(
-          installed
-              ? 'Pay with ${target.name}'
-              : '${target.name} (not detected, try anyway)',
-        ),
+      child: Row(
+        children: [
+          Expanded(
+            child: FilledButton.tonal(
+              onPressed: enabled ? () => _pay(target) : null,
+              style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(48),
+              ),
+              child: Text(
+                installed
+                    ? 'Pay with ${target.name}'
+                    : '${target.name} (not detected, try anyway)',
+              ),
+            ),
+          ),
+          const SizedBox(width: 6),
+          // Fallback: open the app without a link; UPI ID is copied.
+          OutlinedButton(
+            onPressed: enabled ? () => _pay(target, openOnly: true) : null,
+            style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
+            child: const Text('Open app'),
+          ),
+        ],
       ),
     );
   }

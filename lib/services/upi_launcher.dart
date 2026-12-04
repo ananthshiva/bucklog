@@ -109,6 +109,23 @@ class UpiLauncher {
     ];
   }
 
+  /// Fallback: opens the UPI app's home screen (no link).
+  Future<UpiLaunchResult> openApp(UpiTarget target) async {
+    try {
+      final r = await _ch.invokeMapMethod<String, Object?>('openApp', {
+        'package': target.package,
+      });
+      return UpiLaunchResult(
+        resultCode: r!['resultCode'] as String,
+        hasData: r['hasData'] as bool,
+        dataUri: r['dataUri'] as String,
+        extras: Map<String, String>.from(r['extras'] as Map),
+      );
+    } on PlatformException catch (e) {
+      return UpiLaunchResult.error('${e.code}: ${e.message}');
+    }
+  }
+
   /// Opens the link in the target app and completes when the user comes back.
   Future<UpiLaunchResult> launch(String link, UpiTarget target) async {
     try {
