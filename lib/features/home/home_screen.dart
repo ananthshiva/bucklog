@@ -13,6 +13,7 @@ import '../../core/widgets/budget_bar.dart';
 import '../../core/widgets/common.dart';
 import '../../core/widgets/payment_tile.dart';
 import '../../core/widgets/tag_widgets.dart';
+import 'widgets/backup_nudge.dart';
 import 'widgets/pending_card.dart';
 
 class HomeScreen extends ConsumerWidget {
@@ -32,6 +33,7 @@ class HomeScreen extends ConsumerWidget {
             const SliverToBoxAdapter(child: _MonthHero()),
             const SliverToBoxAdapter(child: _QuickActions()),
             const SliverToBoxAdapter(child: PendingCard()),
+            const SliverToBoxAdapter(child: BackupNudge()),
             const SliverToBoxAdapter(child: _BudgetsCard()),
             SliverToBoxAdapter(
               child: SectionHeader(

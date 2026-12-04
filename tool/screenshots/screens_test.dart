@@ -108,6 +108,7 @@ void main() {
         child: BucklogApp(
           router: buildRouter(initialLocation: location),
           askAboutEarlierPayments: false,
+          showOnboarding: false,
         ),
       ),
     );
@@ -169,4 +170,31 @@ void main() {
   testWidgets('pending', (t) => shoot(t, '08-pending', location: '/pending'));
   testWidgets('record', (t) => shoot(t, '09-add-payment', location: '/record'));
   testWidgets('settings', (t) => shoot(t, '10-settings', location: '/settings'));
+  testWidgets('insights', (t) => shoot(t, '11-insights', location: '/insights'));
+  testWidgets('insights merchants', (t) => shoot(t, '12-insights-merchants', location: '/insights', then: (t) async {
+    await t.tap(find.text('Merchants'));
+    await t.pump(const Duration(seconds: 1));
+  }));
+  testWidgets('insights over time', (t) => shoot(t, '13-insights-time', location: '/insights', then: (t) async {
+    await t.tap(find.text('Over time'));
+    await t.pump(const Duration(seconds: 1));
+  }));
+  testWidgets('backup', (t) => shoot(t, '14-backup', location: '/backup'));
+  testWidgets('welcome', (t) => shoot(t, '15-welcome', location: '/welcome'));
+  testWidgets('welcome how', (t) => shoot(t, '16-welcome-how', location: '/welcome', then: (t) async {
+    await t.tap(find.text('Next'));
+    for (var i = 0; i < 20; i++) {
+      await t.pump(const Duration(milliseconds: 50));
+    }
+  }));
+  testWidgets('welcome choices', (t) => shoot(t, '17-welcome-choices', location: '/welcome', then: (t) async {
+    await t.tap(find.text('Next'));
+    for (var i = 0; i < 20; i++) {
+      await t.pump(const Duration(milliseconds: 50));
+    }
+    await t.tap(find.text('Next'));
+    for (var i = 0; i < 20; i++) {
+      await t.pump(const Duration(milliseconds: 50));
+    }
+  }));
 }

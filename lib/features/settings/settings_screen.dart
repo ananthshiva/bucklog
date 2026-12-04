@@ -7,7 +7,9 @@ import '../../app/routes.dart';
 import '../../core/data/settings_repository.dart';
 import '../../core/theme/tokens.dart';
 import '../../services/upi/upi_apps.dart';
+import '../../services/security/device_auth.dart';
 import '../history/history_filters.dart';
+import '../lock/app_lock.dart';
 import '../pay/upi_app_picker.dart';
 
 class SettingsScreen extends ConsumerWidget {
@@ -78,8 +80,29 @@ class SettingsScreen extends ConsumerWidget {
               ],
             ),
             _Group(
+              title: 'Security',
+              children: [
+                SwitchListTile(
+                  secondary: const Icon(Icons.lock_outline_rounded),
+                  title: const Text('App lock'),
+                  subtitle: const Text('Fingerprint, face or phone PIN when opening, and after 5 minutes away'),
+                  value: s.appLock,
+                  onChanged: (on) => _toggleLock(context, ref, on),
+                ),
+              ],
+            ),
+            _Group(
               title: 'Your data',
               children: [
+                ListTile(
+                  leading: const Icon(Icons.cloud_upload_outlined),
+                  title: const Text('Backup & restore'),
+                  subtitle: Text(
+                    s.lastBackupAt == null ? 'Not backed up yet' : 'Encrypted file on Drive or your phone',
+                  ),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => context.push(Routes.backup),
+                ),
                 ListTile(
                   leading: const Icon(Icons.table_view_outlined),
                   title: const Text('Export payments'),
@@ -117,6 +140,23 @@ class SettingsScreen extends ConsumerWidget {
         ),
       ),
     );
+  }
+
+  Future<void> _toggleLock(BuildContext context, WidgetRef ref, bool on) async {
+    final auth = ref.read(deviceAuthProvider);
+    final messenger = ScaffoldMessenger.of(context);
+    if (on && !await auth.isAvailable()) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Set a screen lock on your phone first, then turn this on.')),
+      );
+      return;
+    }
+    final r = await auth.authenticate(on ? 'Turn on app lock' : 'Turn off app lock');
+    if (r == AuthOutcome.ok) {
+      await ref.read(settingsRepoProvider).setAppLock(on);
+    } else if (r == AuthOutcome.unavailable) {
+      messenger.showSnackBar(const SnackBar(content: Text('Your phone\'s screen lock isn\'t available.')));
+    }
   }
 
   static String _ordinal(int n) {

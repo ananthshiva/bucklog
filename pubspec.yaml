@@ -40,6 +40,13 @@ dependencies:
   intl: ^0.20.3
   collection: ^1.19.1
   uuid: ^4.6.0
+  flutter_map: ^8.4.0
+  latlong2: ^0.10.1
+  local_auth: ^3.0.2
+  cryptography: ^2.9.0
+  archive: ^4.7.1
+  file_picker: ^13.4.1
+  cryptography_flutter: ^2.3.4
 
 dev_dependencies:
   flutter_test:

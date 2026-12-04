@@ -18,9 +18,9 @@ abstract final class Routes {
   static String paymentEdit(int id) => '/payment/$id/edit';
   static const pending = '/pending';
   static const budgets = '/budgets';
-  static const tags = '/settings/tags';
   static const splitNew = '/split';
   static String splitPayment(int paymentId) => '/split?payment=$paymentId';
-  static const backup = '/settings/backup';
-  static const privacy = '/settings/privacy';
+  static const backup = '/backup';
+  static const privacy = '/privacy';
+  static const welcome = '/welcome';
 }
