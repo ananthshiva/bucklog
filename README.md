@@ -48,7 +48,8 @@ is off. After changing `lib/core/db/tables.dart`, run
 
 Every push to `main` and every pull request runs **Actions → Build APK**
 (analyze, test, release APK signed with the debug key for side-loading). Download
-the `bucklog-apk` artifact from the run.
+the `bucklog-apk` artifact from the run and install `app-arm64-v8a-release.apk`
+(the right one for almost every phone; `armeabi-v7a` is for old 32-bit phones).
 
 ## Screenshots for design review
 
