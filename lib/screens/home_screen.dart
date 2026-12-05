@@ -10,6 +10,7 @@ import 'confirm_sheet.dart';
 import 'log_screen.dart';
 import 'pay_screen.dart';
 import 'scan_screen.dart';
+import 'scanner_probe_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -198,6 +199,14 @@ class _HomeScreenState extends State<HomeScreen> {
               },
               icon: const Icon(Icons.table_chart),
               label: Text('Test matrix and log (${_attempts.length})'),
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const ScannerProbeScreen()),
+              ),
+              icon: const Icon(Icons.travel_explore),
+              label: const Text('Scanner probe: open a UPI app\'s own scanner'),
             ),
             const SizedBox(height: 24),
             Text('UPI apps on this phone', style: t.titleMedium),

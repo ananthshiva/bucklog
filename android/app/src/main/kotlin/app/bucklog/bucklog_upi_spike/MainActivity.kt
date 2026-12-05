@@ -32,6 +32,14 @@ class MainActivity : FlutterActivity() {
                         result,
                     )
                     "openApp" -> openApp(call.argument<String>("package")!!, result)
+                    "probeScanner" -> result.success(probeScanner(call.argument<String>("package")!!))
+                    "launchProbe" -> launchProbe(
+                        call.argument<String>("package")!!,
+                        call.argument<String>("uri"),
+                        call.argument<String>("component"),
+                        call.argument<String>("action"),
+                        result,
+                    )
                     else -> result.notImplemented()
                 }
             }
@@ -110,6 +118,72 @@ class MainActivity : FlutterActivity() {
             startActivityForResult(intent, requestCode)
         } catch (e: Exception) {
             pending = null
+            result.error("launch_failed", e.toString(), null)
+        }
+    }
+
+    // Guessed links that might open a UPI app's own QR scanner. None are
+    // documented; the probe checks which ones the app actually answers.
+    private val scannerGuesses = mapOf(
+        "com.google.android.apps.nbu.paisa.user" to listOf(
+            "tez://upi/scan", "tez://scan", "gpay://upi/scan", "tez://upi/qr",
+        ),
+        "com.phonepe.app" to listOf(
+            "phonepe://scan", "phonepe://scanqr", "phonepe://native?id=scan",
+        ),
+        "net.one97.paytm" to listOf(
+            "paytmmp://scan", "paytmmp://scan_qr", "paytmmp://paytmscan",
+            "paytmmp://cash_wallet?featuretype=scanner",
+        ),
+        "in.org.npci.upiapp" to listOf("bhim://scan", "upi://scan"),
+    )
+
+    private fun buildProbe(pkg: String, uri: String?, component: String?, action: String?): Intent {
+        val i = when {
+            component != null -> Intent(action ?: Intent.ACTION_MAIN).setClassName(pkg, component)
+            uri != null -> Intent(action ?: Intent.ACTION_VIEW, Uri.parse(uri)).setPackage(pkg)
+            else -> Intent(action).setPackage(pkg)
+        }
+        return i
+    }
+
+    private fun resolves(i: Intent): Boolean =
+        if (Build.VERSION.SDK_INT >= 33) {
+            packageManager.resolveActivity(i, PackageManager.ResolveInfoFlags.of(PackageManager.MATCH_ALL.toLong())) != null
+        } else {
+            @Suppress("DEPRECATION")
+            packageManager.resolveActivity(i, PackageManager.MATCH_ALL) != null
+        }
+
+    /** Candidate ways to open [pkg]'s scanner, each with whether Android can resolve it. */
+    private fun probeScanner(pkg: String): List<Map<String, Any?>> {
+        val out = mutableListOf<Map<String, Any?>>()
+        for (u in scannerGuesses[pkg].orEmpty()) {
+            out.add(mapOf("kind" to "link", "uri" to u, "resolves" to resolves(buildProbe(pkg, u, null, null))))
+        }
+        val zxing = "com.google.zxing.client.android.SCAN"
+        out.add(mapOf("kind" to "action", "action" to zxing, "resolves" to resolves(buildProbe(pkg, null, null, zxing))))
+        // Exported activities whose class name suggests a scanner.
+        val acts = try {
+            if (Build.VERSION.SDK_INT >= 33) {
+                packageManager.getPackageInfo(pkg, PackageManager.PackageInfoFlags.of(PackageManager.GET_ACTIVITIES.toLong())).activities
+            } else {
+                @Suppress("DEPRECATION")
+                packageManager.getPackageInfo(pkg, PackageManager.GET_ACTIVITIES).activities
+            }
+        } catch (e: Exception) { null }
+        val pattern = Regex("scan|qr|camera|barcode", RegexOption.IGNORE_CASE)
+        acts?.filter { it.exported && pattern.containsMatchIn(it.name) }?.forEach {
+            out.add(mapOf("kind" to "activity", "component" to it.name, "resolves" to true))
+        }
+        return out
+    }
+
+    private fun launchProbe(pkg: String, uri: String?, component: String?, action: String?, result: MethodChannel.Result) {
+        try {
+            startActivity(buildProbe(pkg, uri, component, action))
+            result.success(true)
+        } catch (e: Exception) {
             result.error("launch_failed", e.toString(), null)
         }
     }
