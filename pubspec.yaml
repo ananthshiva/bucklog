@@ -1,7 +1,7 @@
-name: bucklog_upi_spike
-description: "A new Flutter project."
+name: bucklog
+description: "Bucklog: scan, pay through your own UPI app, and remember what every payment was for."
 publish_to: 'none'
-version: 0.1.0+1
+version: 0.2.0+2
 
 environment:
   sdk: ^3.14.0
@@ -9,16 +9,77 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  image_picker: ^1.2.4
-  material_ui: ^1.1.0
-  mobile_scanner: ^7.5.0
-  share_plus: ^13.3.1
+  material_ui: ^1.12.0
+  flutter_localizations:
+    sdk: flutter
+
+  # State, navigation
+  flutter_riverpod: ^3.5.0
+  go_router: ^18.1.5
+
+  # Storage
+  drift: ^2.35.4
+  drift_flutter: ^0.3.1
+  sqlite3: ^3.9.2
+  path_provider: ^2.1.6
+  path: ^1.9.1
+  flutter_secure_storage: ^11.2.0
   shared_preferences: ^2.5.6
+
+  # Device
+  mobile_scanner: ^7.5.0
+  image_picker: ^1.2.4
+  camera: ^0.12.2
+  geolocator: ^14.1.2
+  flutter_image_compress: ^2.5.1
+
+  # Output
+  share_plus: ^13.3.1
+
+  # Utilities
+  intl: ^0.20.3
+  collection: ^1.19.1
+  uuid: ^4.6.0
+  flutter_map: ^8.4.0
+  latlong2: ^0.10.1
+  local_auth: ^3.0.2
+  cryptography: ^2.9.0
+  archive: ^4.7.1
+  file_picker: ^13.4.1
+  cryptography_flutter: ^2.3.4
+  google_mlkit_text_recognition: ^1.0.3
+  google_mlkit_document_scanner: ^0.7.2
+  firebase_core: ^5.2.0
+  firebase_ai: ^5.2.0
+  firebase_app_check: ^0.5.2
+  qr_flutter: ^4.1.0
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
+  build_runner: ^2.17.1
+  drift_dev: ^2.35.3
+
+hooks:
+  user_defines:
+    sqlite3:
+      # SQLite3 Multiple Ciphers: the database file is encrypted at rest.
+      source: sqlite3mc
 
 flutter:
   uses-material-design: true
+  generate: false
+  fonts:
+    - family: Manrope
+      fonts:
+        - asset: assets/fonts/Manrope-400.ttf
+          weight: 400
+        - asset: assets/fonts/Manrope-500.ttf
+          weight: 500
+        - asset: assets/fonts/Manrope-600.ttf
+          weight: 600
+        - asset: assets/fonts/Manrope-700.ttf
+          weight: 700
+        - asset: assets/fonts/Manrope-800.ttf
+          weight: 800

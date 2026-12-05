@@ -46,3 +46,7 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Design-review screenshots (regenerate with flutter test tool/screenshots --update-goldens)
+/tool/screenshots/out/
+/firebase.json
