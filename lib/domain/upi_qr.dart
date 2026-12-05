@@ -88,14 +88,21 @@ class UpiQr {
   /// Spike-only comparison variant: a minimal link with just pa, pn, am, cu.
   /// Lets us see whether apps treat a rebuilt link differently from the raw
   /// QR. Not for the real app.
-  String buildMinimalLink({int? amountPaise}) {
+  String buildMinimalLink({int? amountPaise, bool keepMc = false}) {
     final amt = hasAmount ? this.amountPaise! : amountPaise;
     if (amt == null || amt <= 0) throw UpiQrException('Enter an amount');
     final b = StringBuffer(
       'upi://pay?pa=${Uri.encodeQueryComponent(payeeVpa).replaceAll('%40', '@')}',
     );
     if (payeeName != null) {
-      b.write('&pn=${Uri.encodeQueryComponent(payeeName!)}');
+      b.write('&pn=${Uri.encodeComponent(payeeName!)}');
+    }
+    final mc = merchantCode;
+    if (keepMc &&
+        mc != null &&
+        RegExp(r'^\d{4}$').hasMatch(mc) &&
+        mc != '0000') {
+      b.write('&mc=$mc');
     }
     b.write('&am=${formatPaise(amt)}&cu=INR');
     return b.toString();

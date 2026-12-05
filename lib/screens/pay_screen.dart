@@ -20,6 +20,7 @@ class _PayScreenState extends State<PayScreen> {
   final _launcher = UpiLauncher();
   final _log = AttemptLog();
   String _variant = 'raw';
+  bool _plain = false;
   bool _busy = false;
 
   UpiQr get qr => widget.qr;
@@ -37,6 +38,7 @@ class _PayScreenState extends State<PayScreen> {
   static const _variants = {
     'raw': 'Raw QR (spec)',
     'minimal': 'Minimal link',
+    'minimal_mc': 'Minimal + mc',
     'no_amount': 'No amount (type it in the app)',
     'mode02': 'Raw + mode=02 (QR)',
     'app_scheme': 'App-specific scheme',
@@ -47,6 +49,8 @@ class _PayScreenState extends State<PayScreen> {
       switch (_variant) {
         case 'minimal':
           return qr.buildMinimalLink(amountPaise: _paise);
+        case 'minimal_mc':
+          return qr.buildMinimalLink(amountPaise: _paise, keepMc: true);
         case 'no_amount':
           return qr.raw;
         case 'mode02':
@@ -90,7 +94,7 @@ class _PayScreenState extends State<PayScreen> {
       signed: qr.isSigned,
       amountInQr: qr.hasAmount,
       amountPaise: _paise ?? 0,
-      variant: openOnly ? 'open_app' : _variant,
+      variant: openOnly ? 'open_app' : (_plain ? '$_variant+plain' : _variant),
       link: link,
       rawQr: qr.raw,
     );
@@ -101,7 +105,9 @@ class _PayScreenState extends State<PayScreen> {
       await Clipboard.setData(ClipboardData(text: qr.payeeVpa));
       a.result = await _launcher.openApp(target);
     } else {
-      a.result = await _launcher.launch(link, target);
+      a.result = _plain
+          ? await _launcher.launchPlain(link, target)
+          : await _launcher.launch(link, target);
     }
     await _log.save(a);
     if (!mounted) return;
@@ -177,6 +183,15 @@ class _PayScreenState extends State<PayScreen> {
                   onSelected: (_) => setState(() => _variant = e.key),
                 ),
             ],
+          ),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Plain launch (no result back)'),
+            subtitle: const Text(
+              'Opens the link like a browser would, so the UPI app can\'t see Bucklog called it',
+            ),
+            value: _plain,
+            onChanged: (v) => setState(() => _plain = v),
           ),
           const SizedBox(height: 6),
           SelectableText(

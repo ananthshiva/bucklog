@@ -32,6 +32,11 @@ class MainActivity : FlutterActivity() {
                         result,
                     )
                     "openApp" -> openApp(call.argument<String>("package")!!, result)
+                    "launchPlain" -> launchPlain(
+                        call.argument<String>("link")!!,
+                        call.argument<String>("package"),
+                        result,
+                    )
                     "probeScanner" -> result.success(probeScanner(call.argument<String>("package")!!))
                     "launchProbe" -> launchProbe(
                         call.argument<String>("package")!!,
@@ -183,6 +188,23 @@ class MainActivity : FlutterActivity() {
         try {
             startActivity(buildProbe(pkg, uri, component, action))
             result.success(true)
+        } catch (e: Exception) {
+            result.error("launch_failed", e.toString(), null)
+        }
+    }
+
+    /**
+     * Plain startActivity (no result), like a browser or url_launcher would.
+     * The UPI app then can't see which app called it.
+     */
+    private fun launchPlain(link: String, pkg: String?, result: MethodChannel.Result) {
+        val view = Intent(Intent.ACTION_VIEW, Uri.parse(link))
+        val intent = if (pkg == null) Intent.createChooser(view, "Pay with") else view.setPackage(pkg)
+        try {
+            startActivity(intent)
+            result.success(true)
+        } catch (e: ActivityNotFoundException) {
+            result.error("not_found", "That UPI app isn't installed or can't open this link", e.message)
         } catch (e: Exception) {
             result.error("launch_failed", e.toString(), null)
         }

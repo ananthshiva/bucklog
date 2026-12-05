@@ -84,11 +84,24 @@ void main() {
       );
     });
 
+    test('minimal variant keeping a valid mc', () {
+      expect(
+        UpiQr.parse('upi://pay?pa=a@b&mc=5411')
+            .buildMinimalLink(amountPaise: 100, keepMc: true),
+        'upi://pay?pa=a@b&mc=5411&am=1.00&cu=INR',
+      );
+      expect(
+        UpiQr.parse('upi://pay?pa=a@b&mc=0000')
+            .buildMinimalLink(amountPaise: 100, keepMc: true),
+        'upi://pay?pa=a@b&am=1.00&cu=INR',
+      );
+    });
+
     test('minimal variant', () {
       expect(
         UpiQr.parse('upi://pay?pa=a@b&pn=A B&mc=5411&tr=9')
             .buildMinimalLink(amountPaise: 100),
-        'upi://pay?pa=a@b&pn=A+B&am=1.00&cu=INR',
+        'upi://pay?pa=a@b&pn=A%20B&am=1.00&cu=INR',
       );
     });
   });

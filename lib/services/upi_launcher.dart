@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 
 /// The UPI apps the spike tests, by Android package name
 /// (from the Architecture Plan; BHIM added for the handoff test matrix).
@@ -107,6 +110,38 @@ class UpiLauncher {
           m['version'] as String? ?? '',
         ),
     ];
+  }
+
+  /// Plain startActivity launch: no result comes back, so this completes
+  /// when the user returns to the app.
+  Future<UpiLaunchResult> launchPlain(String link, UpiTarget target) async {
+    final left = Completer<void>();
+    final back = Completer<void>();
+    final listener = AppLifecycleListener(
+      onHide: () {
+        if (!left.isCompleted) left.complete();
+      },
+      onResume: () {
+        if (left.isCompleted && !back.isCompleted) back.complete();
+      },
+    );
+    try {
+      await _ch.invokeMethod('launchPlain', {
+        'link': link,
+        'package': target.package,
+      });
+      await back.future;
+      return UpiLaunchResult(
+        resultCode: 'PLAIN_LAUNCH',
+        hasData: false,
+        dataUri: '',
+        extras: const {},
+      );
+    } on PlatformException catch (e) {
+      return UpiLaunchResult.error('${e.code}: ${e.message}');
+    } finally {
+      listener.dispose();
+    }
   }
 
   /// Fallback: opens the UPI app's home screen (no link).
