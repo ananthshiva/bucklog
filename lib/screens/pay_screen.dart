@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/attempt_log.dart';
 import '../domain/upi_qr.dart';
+import '../services/qr_png.dart';
 import '../services/upi_launcher.dart';
 import 'confirm_sheet.dart';
 
@@ -78,8 +79,32 @@ class _PayScreenState extends State<PayScreen> {
     return l.replaceFirst(RegExp(r'^upi://pay', caseSensitive: false), scheme);
   }
 
-  Future<void> _pay(UpiTarget target, {bool openOnly = false}) async {
-    final link = _linkFor(target);
+  Map<String, bool> _canShare = {};
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_canShare.isEmpty) _checkShare();
+  }
+
+  Future<void> _checkShare() async {
+    final m = <String, bool>{};
+    for (final t in UpiTarget.all) {
+      try {
+        m[t.name] = await _launcher.canShareImage(t);
+      } catch (_) {
+        m[t.name] = false;
+      }
+    }
+    if (mounted) setState(() => _canShare = m);
+  }
+
+  Future<void> _pay(
+    UpiTarget target, {
+    bool openOnly = false,
+    bool shareImage = false,
+  }) async {
+    final link = shareImage ? qr.raw : _linkFor(target);
     if (link == null || _busy) return;
     setState(() => _busy = true);
     final installed = widget.installed
@@ -94,16 +119,33 @@ class _PayScreenState extends State<PayScreen> {
       signed: qr.isSigned,
       amountInQr: qr.hasAmount,
       amountPaise: _paise ?? 0,
-      variant: openOnly ? 'open_app' : (_plain ? '$_variant+plain' : _variant),
+      variant: shareImage
+          ? 'share_image'
+          : openOnly
+          ? 'open_app'
+          : (_plain ? '$_variant+plain' : _variant),
       link: link,
       rawQr: qr.raw,
     );
     // Saved as pending before leaving, so it survives the app being killed.
     await _log.save(a);
-    if (openOnly) {
+    if (shareImage) {
+      // Hand the UPI app the QR as a picture: it reads it like a scan.
+      await Clipboard.setData(ClipboardData(text: formatPaise(_paise ?? 0)));
+      a.result = await _launcher.shareImage(await writeQrPng(qr.raw), target);
+    } else if (openOnly) {
       // Fallback path: copy the UPI ID, open the app, user pays inside it.
       await Clipboard.setData(ClipboardData(text: qr.payeeVpa));
-      a.result = await _launcher.openApp(target);
+      // Paytm: go straight to its scanner (found by the scanner probe).
+      if (target.name == 'Paytm') {
+        a.result = await _launcher.launchPlain(
+          'paytmmp://cash_wallet?featuretype=scanner',
+          target,
+        );
+        if (a.result!.error != null) a.result = await _launcher.openApp(target);
+      } else {
+        a.result = await _launcher.openApp(target);
+      }
     } else {
       a.result = _plain
           ? await _launcher.launchPlain(link, target)
@@ -202,6 +244,53 @@ class _PayScreenState extends State<PayScreen> {
           Text('Open in', style: t.titleSmall),
           const SizedBox(height: 6),
           for (final target in UpiTarget.all) _payButton(target),
+          const SizedBox(height: 12),
+          Text('Or share the QR as an image to', style: t.titleSmall),
+          Text(
+            'The QR is sent unchanged, as a picture, like sharing it from the gallery. '
+            'Type the amount in the UPI app if it asks (it\'s copied).',
+            style: t.bodySmall,
+          ),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final target in UpiTarget.all)
+                OutlinedButton(
+                  onPressed: _busy
+                      ? null
+                      : () => _pay(target, shareImage: true),
+                  child: Text(
+                    '${target.name}${_canShare[target.name] == true ? '' : ' (no share target)'}',
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          OutlinedButton.icon(
+            onPressed: _busy
+                ? null
+                : () async {
+                    final messenger = ScaffoldMessenger.of(context);
+                    try {
+                      await _launcher.saveToGallery(await writeQrPng(qr.raw));
+                      messenger.showSnackBar(
+                        const SnackBar(
+                          content: Text(
+                            'QR saved to Pictures/Bucklog. Now use Open app (Paytm opens its scanner) and pick it from the gallery.',
+                          ),
+                        ),
+                      );
+                    } catch (e) {
+                      messenger.showSnackBar(
+                        SnackBar(content: Text('Could not save: $e')),
+                      );
+                    }
+                  },
+            icon: const Icon(Icons.save_alt),
+            label: const Text('Save QR to gallery'),
+          ),
           const SizedBox(height: 4),
           OutlinedButton.icon(
             onPressed: link == null || _busy

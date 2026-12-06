@@ -25,6 +25,7 @@ class _HomeScreenState extends State<HomeScreen> {
   List<InstalledUpiApp>? _apps;
   List<Attempt> _attempts = [];
   String? _detectError;
+  late final AppLifecycleListener _lifecycle;
 
   @override
   void initState() {
@@ -32,7 +33,48 @@ class _HomeScreenState extends State<HomeScreen> {
     _load();
     // Architecture Plan, handoff step 6: on every start, ask about any
     // payment still pending from an earlier session.
-    WidgetsBinding.instance.addPostFrameCallback((_) => _askAboutPending());
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await _checkCaptured();
+      await _askAboutPending();
+    });
+    _lifecycle = AppLifecycleListener(onResume: _checkCaptured);
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  /// If another app (e.g. Dhyan Pay) sent the spike a upi:// link, show it.
+  Future<void> _checkCaptured() async {
+    final c = await _launcher.takeCapturedLink();
+    if (c == null || !mounted) return;
+    final open = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Captured a UPI link'),
+        content: SelectableText(
+          'From: ${c.from.isEmpty ? 'unknown' : c.from}\n\n${c.link}',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () async {
+              await Clipboard.setData(
+                ClipboardData(text: 'from=${c.from}\n${c.link}'),
+              );
+              if (ctx.mounted) Navigator.pop(ctx, false);
+            },
+            child: const Text('Copy'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Open in Pay screen'),
+          ),
+        ],
+      ),
+    );
+    if (open == true) await _open(c.link);
   }
 
   Future<void> _load() async {

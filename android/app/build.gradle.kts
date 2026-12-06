@@ -47,3 +47,8 @@ kotlin {
 flutter {
     source = "../.."
 }
+
+dependencies {
+    // FileProvider, to share a QR image with a UPI app.
+    implementation("androidx.core:core:1.13.1")
+}

@@ -112,9 +112,12 @@ class UpiLauncher {
     ];
   }
 
-  /// Plain startActivity launch: no result comes back, so this completes
-  /// when the user returns to the app.
-  Future<UpiLaunchResult> launchPlain(String link, UpiTarget target) async {
+  /// Starts something with plain startActivity (no result), then completes
+  /// when the user comes back to this app.
+  Future<UpiLaunchResult> _startAndWaitForReturn(
+    String resultCode,
+    Future<void> Function() start,
+  ) async {
     final left = Completer<void>();
     final back = Completer<void>();
     final listener = AppLifecycleListener(
@@ -126,13 +129,10 @@ class UpiLauncher {
       },
     );
     try {
-      await _ch.invokeMethod('launchPlain', {
-        'link': link,
-        'package': target.package,
-      });
+      await start();
       await back.future;
       return UpiLaunchResult(
-        resultCode: 'PLAIN_LAUNCH',
+        resultCode: resultCode,
         hasData: false,
         dataUri: '',
         extras: const {},
@@ -142,6 +142,41 @@ class UpiLauncher {
     } finally {
       listener.dispose();
     }
+  }
+
+  /// Plain startActivity launch of the link: no result comes back.
+  Future<UpiLaunchResult> launchPlain(String link, UpiTarget target) =>
+      _startAndWaitForReturn(
+        'PLAIN_LAUNCH',
+        () => _ch.invokeMethod('launchPlain', {
+          'link': link,
+          'package': target.package,
+        }),
+      );
+
+  /// Shares a QR image (PNG at [path]) with the UPI app.
+  Future<UpiLaunchResult> shareImage(String path, UpiTarget target) =>
+      _startAndWaitForReturn(
+        'SHARED_IMAGE',
+        () => _ch.invokeMethod('shareImage', {
+          'path': path,
+          'package': target.package,
+        }),
+      );
+
+  Future<String?> saveToGallery(String path) =>
+      _ch.invokeMethod<String>('saveToGallery', {'path': path});
+
+  Future<bool> canShareImage(UpiTarget target) async =>
+      await _ch.invokeMethod<bool>('canShareImage', {
+        'package': target.package,
+      }) ??
+      false;
+
+  /// A upi:// link another app sent to the spike, if any (taken once).
+  Future<({String link, String from})?> takeCapturedLink() async {
+    final m = await _ch.invokeMapMethod<String, String>('takeCapturedLink');
+    return m == null ? null : (link: m['link']!, from: m['from'] ?? '');
   }
 
   /// Fallback: opens the UPI app's home screen (no link).

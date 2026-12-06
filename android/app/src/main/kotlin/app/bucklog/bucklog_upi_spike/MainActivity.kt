@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -19,6 +20,30 @@ class MainActivity : FlutterActivity() {
     private val channelName = "bucklog/upi"
     private val requestCode = 4711
     private var pending: MethodChannel.Result? = null
+    private var capturedLink: String? = null
+    private var capturedFrom: String? = null
+
+    override fun onCreate(savedInstanceState: android.os.Bundle?) {
+        super.onCreate(savedInstanceState)
+        capture(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        capture(intent)
+    }
+
+    /** Spike: keep any upi:// link another app sent us, plus who sent it. */
+    private fun capture(i: Intent?) {
+        val data = i?.dataString ?: return
+        if (!data.lowercase().startsWith("upi://")) return
+        capturedLink = data
+        capturedFrom = referrer?.toString() ?: callingPackage ?: ""
+        if (callingActivity != null) {
+            // Caller used startActivityForResult: answer so it isn't left waiting.
+            setResult(RESULT_CANCELED)
+        }
+    }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -35,6 +60,23 @@ class MainActivity : FlutterActivity() {
                     "launchPlain" -> launchPlain(
                         call.argument<String>("link")!!,
                         call.argument<String>("package"),
+                        result,
+                    )
+                    "takeCapturedLink" -> {
+                        result.success(capturedLink?.let { mapOf("link" to it, "from" to (capturedFrom ?: "")) })
+                        capturedLink = null
+                    }
+                    "canShareImage" -> result.success(
+                        resolves(Intent(Intent.ACTION_SEND).setType("image/png").setPackage(call.argument<String>("package")!!)),
+                    )
+                    "saveToGallery" -> try {
+                        result.success(saveToGallery(call.argument<String>("path")!!))
+                    } catch (e: Exception) {
+                        result.error("save_failed", e.toString(), null)
+                    }
+                    "shareImage" -> shareImage(
+                        call.argument<String>("package")!!,
+                        call.argument<String>("path")!!,
                         result,
                     )
                     "probeScanner" -> result.success(probeScanner(call.argument<String>("package")!!))
@@ -205,6 +247,40 @@ class MainActivity : FlutterActivity() {
             result.success(true)
         } catch (e: ActivityNotFoundException) {
             result.error("not_found", "That UPI app isn't installed or can't open this link", e.message)
+        } catch (e: Exception) {
+            result.error("launch_failed", e.toString(), null)
+        }
+    }
+
+    /** Saves the QR PNG to Pictures/Bucklog so a UPI app's "upload from gallery" can pick it. */
+    private fun saveToGallery(path: String): String {
+        val values = android.content.ContentValues().apply {
+            put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, "bucklog_qr_${System.currentTimeMillis()}.png")
+            put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/png")
+            if (Build.VERSION.SDK_INT >= 29) {
+                put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, "Pictures/Bucklog")
+            }
+        }
+        val uri = contentResolver.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+            ?: throw IllegalStateException("MediaStore insert failed")
+        contentResolver.openOutputStream(uri)!!.use { out -> java.io.File(path).inputStream().use { it.copyTo(out) } }
+        return uri.toString()
+    }
+
+    /** Sends a QR image to the UPI app, like sharing it from the gallery. */
+    private fun shareImage(pkg: String, path: String, result: MethodChannel.Result) {
+        try {
+            val uri = FileProvider.getUriForFile(this, "$packageName.qrprovider", java.io.File(path))
+            val i = Intent(Intent.ACTION_SEND)
+                .setType("image/png")
+                .putExtra(Intent.EXTRA_STREAM, uri)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                .setPackage(pkg)
+            i.clipData = android.content.ClipData.newRawUri("qr", uri)
+            startActivity(i)
+            result.success(true)
+        } catch (e: ActivityNotFoundException) {
+            result.error("not_found", "This app doesn't accept shared images", e.message)
         } catch (e: Exception) {
             result.error("launch_failed", e.toString(), null)
         }
