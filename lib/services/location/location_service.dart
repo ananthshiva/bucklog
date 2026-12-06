@@ -2,12 +2,12 @@ import 'package:geolocator/geolocator.dart';
 
 import '../../core/domain/models.dart';
 
-/// One-shot location at scan time. Never throws: if location is off,
+/// One-shot location when a payment starts. Never throws: if location is off,
 /// refused, or slow, the payment simply saves without a place.
 class LocationService {
   const LocationService();
 
-  /// Asks for permission the first time (the first QR scan), then returns
+  /// Asks for permission the first time (the first payment), then returns
   /// the current position, or null.
   Future<GeoPoint?> capture({Duration timeout = const Duration(seconds: 8)}) async {
     try {
@@ -38,7 +38,7 @@ class LocationService {
     }
   }
 
-  /// Whether a scan can capture location without asking.
+  /// Whether a payment can capture location without asking.
   Future<bool> isGranted() async {
     try {
       final perm = await Geolocator.checkPermission();

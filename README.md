@@ -1,7 +1,7 @@
 # Bucklog
 
-Android app (Flutter) that sits in front of your UPI apps: scan a QR, pay in your
-own UPI app, and Bucklog remembers what the payment was for (tags, note, photo,
+Android app (Flutter) that sits in front of your UPI apps: tap Pay with UPI, type
+the amount, scan and pay in your own UPI app, and Bucklog remembers what the payment was for (tags, note, photo,
 place). Budgets per tag, a Pending list for anything unexplained, analysis by tag
 and merchant, and bill splitting. All data stays on the phone.
 

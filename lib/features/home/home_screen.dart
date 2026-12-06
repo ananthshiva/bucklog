@@ -13,6 +13,7 @@ import '../../core/widgets/budget_bar.dart';
 import '../../core/widgets/common.dart';
 import '../../core/widgets/payment_tile.dart';
 import '../../core/widgets/tag_widgets.dart';
+import '../pay/payment_screen.dart';
 import 'widgets/backup_nudge.dart';
 import 'widgets/pending_card.dart';
 import 'widgets/splits_card.dart';
@@ -243,14 +244,6 @@ class _QuickActions extends StatelessWidget {
               onTap: () => context.push(Routes.splitNew),
             ),
           ),
-          const SizedBox(width: Space.sm),
-          Expanded(
-            child: _ActionTile(
-              icon: Icons.photo_library_outlined,
-              label: 'Scan photo',
-              onTap: () => context.push(Routes.scanGallery),
-            ),
-          ),
         ],
       ),
     );
@@ -398,20 +391,20 @@ class _BudgetRow extends StatelessWidget {
   }
 }
 
-class _FirstRun extends StatelessWidget {
+class _FirstRun extends ConsumerWidget {
   const _FirstRun();
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return EmptyState(
-      icon: Icons.qr_code_scanner_rounded,
+      icon: Icons.currency_rupee_rounded,
       title: 'Your first payment starts here',
       message:
-          'Scan a UPI QR, pay in your own UPI app, and Bucklog remembers what it was for.',
+          'Type the amount, pay in your own UPI app, and Bucklog remembers what it was for.',
       action: FilledButton.icon(
-        onPressed: () => context.push(Routes.scan),
-        icon: const Icon(Icons.qr_code_scanner_rounded),
-        label: const Text('Scan a QR'),
+        onPressed: () => openPayWithUpi(context, ref),
+        icon: const Icon(Icons.currency_rupee_rounded),
+        label: const Text('Pay with UPI'),
       ),
       compact: true,
     );

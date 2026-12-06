@@ -19,7 +19,6 @@ import 'domain/tag_suggestion.dart';
 import 'domain/upi_qr.dart';
 import 'pay_flow.dart';
 import 'payment_form.dart';
-import 'scan_screen.dart';
 import 'upi_app_picker.dart';
 import 'widgets/camera_panel.dart';
 
@@ -35,6 +34,16 @@ class PayBack {
   final String note;
 }
 
+/// Opens the Pay with UPI screen. Location is captured silently from the
+/// moment the person starts paying.
+void openPayWithUpi(BuildContext context, WidgetRef ref, {PayBack? payBack}) {
+  final location = ref.read(locationServiceProvider).capture();
+  context.push(
+    Routes.pay,
+    extra: PaymentScreenArgs.pay(location: location, payBack: payBack),
+  );
+}
+
 class PaymentScreenArgs {
   const PaymentScreenArgs._(
     this.mode, {
@@ -44,9 +53,9 @@ class PaymentScreenArgs {
     this.payBack,
   });
 
-  /// Scan and pay.
+  /// Pay with UPI. [qr] is kept for payments that already have one.
   const PaymentScreenArgs.pay({
-    required UpiQr qr,
+    UpiQr? qr,
     Future<GeoPoint?>? location,
     PayBack? payBack,
   }) : this._(
@@ -184,10 +193,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
 
   // ------------------------------------------------------------------ submit
 
-  Future<void> _pay({
-    bool chooseApp = false,
-    bool openAppInstead = false,
-  }) async {
+  Future<void> _pay({bool chooseApp = false}) async {
     if (!_form.canSubmit || _busy) {
       if (!_form.hasValidAmount) _amountFocus.requestFocus();
       return;
@@ -199,15 +205,13 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
     try {
       final policy = ref.read(handoffPolicyProvider);
       final request = HandoffRequest(
-        payeeVpa: _form.payeeVpa!,
+        payeeVpa: _form.payeeVpa,
         payeeName: _form.displayPayeeName,
         amountPaise: _form.amountPaise!,
         qr: _form.qr,
         app: choice.app,
       );
-      final handoff = openAppInstead && choice.app != null
-          ? policy.fallbackFor(request)
-          : policy.primaryFor(request);
+      final handoff = policy.primaryFor(request);
       // Saved as pending before leaving, so nothing is lost if Bucklog is
       // closed while the UPI app is open.
       final id = await ref
@@ -295,16 +299,6 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
     }
   }
 
-  Future<void> _scanPayee() async {
-    final qr = await context.push<UpiQr>(Routes.scan, extra: ScanPurpose.pick);
-    if (qr == null || !mounted) return;
-    _form.setQr(qr);
-    _payee.text = _form.payeeName.isEmpty ? qr.payeeVpa : _form.payeeName;
-    if (_form.payeeName.isEmpty) _form.setPayeeName(qr.payeeVpa);
-    _amount.text = _form.amountText;
-    await _suggestFor(qr.payeeVpa, qr.merchantCode);
-  }
-
   Future<void> _addCurrentLocation() async {
     _form.setLocationStatus(LocationStatus.capturing);
     final point = await ref.read(locationServiceProvider).capture();
@@ -378,7 +372,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
     final tags = ref.watch(activeTagsProvider).value ?? const <Tag>[];
     final photoOn = settings?.photoOnPayment ?? true;
     final title = switch (_mode) {
-      PaymentFormMode.pay => null,
+      PaymentFormMode.pay => 'Pay with UPI',
       PaymentFormMode.record => 'Add payment',
       PaymentFormMode.edit => 'Edit payment',
     };
@@ -396,7 +390,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
           icon: const Icon(Icons.close_rounded),
           onPressed: () => context.pop(),
         ),
-        title: title == null ? null : Text(title),
+        title: Text(title),
       ),
       body: GestureDetector(
         behavior: HitTestBehavior.translucent,
@@ -410,10 +404,14 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
           ),
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           children: [
-            if (_mode == PaymentFormMode.pay)
+            if (_form.qr != null && _mode == PaymentFormMode.pay)
               _PayeeHeader(form: _form)
             else
-              _PayeeField(controller: _payee, form: _form, onScan: _scanPayee),
+              _PayeeField(
+                controller: _payee,
+                form: _form,
+                optional: _mode == PaymentFormMode.pay,
+              ),
             const SizedBox(height: Space.xl),
             _AmountField(
               controller: _amount,
@@ -477,7 +475,6 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
         busy: _busy,
         onPay: () => _pay(),
         onChooseApp: () => _pay(chooseApp: true),
-        onOpenApp: () => _pay(openAppInstead: true),
         onSave: _save,
       ),
     );
@@ -544,11 +541,13 @@ class _PayeeField extends ConsumerStatefulWidget {
   const _PayeeField({
     required this.controller,
     required this.form,
-    required this.onScan,
+    this.optional = false,
   });
   final TextEditingController controller;
   final PaymentFormController form;
-  final VoidCallback onScan;
+
+  /// When paying, the payee is optional.
+  final bool optional;
 
   @override
   ConsumerState<_PayeeField> createState() => _PayeeFieldState();
@@ -583,15 +582,10 @@ class _PayeeFieldState extends ConsumerState<_PayeeField> {
             textCapitalization: TextCapitalization.words,
             textInputAction: TextInputAction.next,
             decoration: InputDecoration(
-              labelText: 'Paid to',
+              labelText: widget.optional ? 'Paying (optional)' : 'Paid to',
               hintText: 'Shop, person or UPI ID',
               prefixIcon: const Icon(Icons.storefront_outlined),
               helperText: form.payeeVpa,
-              suffixIcon: IconButton(
-                tooltip: 'Scan their QR (no payment)',
-                icon: const Icon(Icons.qr_code_scanner_rounded),
-                onPressed: widget.onScan,
-              ),
             ),
           ),
       optionsViewBuilder: (context, onSelected, options) => Align(
@@ -1011,14 +1005,13 @@ class _BottomBar extends ConsumerWidget {
     required this.busy,
     required this.onPay,
     required this.onChooseApp,
-    required this.onOpenApp,
     required this.onSave,
   });
 
   final PaymentFormMode mode;
   final PaymentFormController form;
   final bool busy;
-  final VoidCallback onPay, onChooseApp, onOpenApp, onSave;
+  final VoidCallback onPay, onChooseApp, onSave;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -1066,7 +1059,7 @@ class _BottomBar extends ConsumerWidget {
                         ],
                         Text(
                           amount > 0
-                              ? 'Pay ${formatRupees(amount)}${app != null ? ' with ${app.shortName}' : ''}'
+                              ? 'Pay ${formatRupees(amount)}${app != null ? ' in ${app.shortName}' : ''}'
                               : 'Enter an amount',
                         ),
                       ],
@@ -1077,13 +1070,14 @@ class _BottomBar extends ConsumerWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              TextButton(
-                onPressed: enabled ? onOpenApp : null,
+              Flexible(
                 child: Text(
-                  'Pay inside ${app?.shortName ?? 'UPI app'} instead',
+                  'Opens ${app?.shortName ?? 'your UPI app'} to scan and pay',
+                  style: context.text.bodySmall?.copyWith(color: c.inkMuted),
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
-              Text('·', style: TextStyle(color: c.inkFaint)),
+              Text(' · ', style: TextStyle(color: c.inkFaint)),
               TextButton(
                 onPressed: enabled ? onChooseApp : null,
                 child: const Text('Other app'),

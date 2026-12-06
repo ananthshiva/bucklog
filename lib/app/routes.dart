@@ -9,8 +9,6 @@ abstract final class Routes {
   static const insights = '/insights';
   static const settings = '/settings';
 
-  static const scan = '/scan';
-  static const scanGallery = '/scan?gallery=1';
   static const pay = '/pay';
   static String paid(int id) => '/paid/$id';
   static const record = '/record';

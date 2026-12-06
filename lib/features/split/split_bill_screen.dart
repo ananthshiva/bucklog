@@ -13,7 +13,7 @@ import '../../core/money/money.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/widgets/amount_text.dart';
 import '../../core/widgets/common.dart';
-import '../pay/payment_screen.dart' show PayBack;
+import '../pay/payment_screen.dart' show PayBack, openPayWithUpi;
 import 'share_split.dart';
 
 /// A saved split: who owes what, ticking people off, and sharing.
@@ -386,9 +386,10 @@ class _ToPay extends ConsumerWidget {
                 const SizedBox(width: Space.md),
                 Expanded(
                   child: FilledButton(
-                    onPressed: () => context.push(
-                      Routes.scan,
-                      extra: PayBack(
+                    onPressed: () => openPayWithUpi(
+                      context,
+                      ref,
+                      payBack: PayBack(
                         shareId: me.id,
                         amountPaise: me.amountEachPaise,
                         note: 'My share of ${s.bill.title ?? 'the bill'}',

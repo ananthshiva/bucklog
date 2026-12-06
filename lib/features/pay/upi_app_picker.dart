@@ -5,7 +5,7 @@ import '../../app/providers.dart';
 import '../../core/theme/tokens.dart';
 import '../../services/upi/upi_apps.dart';
 
-/// The person's pick from the UPI app sheet. [app] null = Android's chooser.
+/// The person's pick from the UPI app sheet.
 class UpiAppChoice {
   const UpiAppChoice(this.app);
   final UpiApp? app;
@@ -80,7 +80,7 @@ class _UpiAppPickerSheetState extends ConsumerState<UpiAppPickerSheet> {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: Space.xxl),
             child: Text(
-              'You enter your PIN in your UPI app. Bucklog never sees it.',
+              'Bucklog opens it for you to scan and pay. You enter your PIN there; Bucklog never sees it.',
               style: context.text.bodyMedium?.copyWith(color: c.inkMuted),
             ),
           ),
@@ -97,20 +97,11 @@ class _UpiAppPickerSheetState extends ConsumerState<UpiAppPickerSheet> {
             ListTile(
               leading: UpiAppIcon(app: app),
               title: Text(app.shortName),
-              subtitle: app.opensUpiLinks
-                  ? null
-                  : const Text('May not open payment links'),
               trailing: app.package == widget.preferred
                   ? Icon(Icons.check_circle_rounded, color: context.scheme.primary)
                   : null,
               onTap: () => _pick(app),
             ),
-          ListTile(
-            leading: const _ChooserIcon(),
-            title: const Text('Let Android ask'),
-            subtitle: const Text('Pick from every app that can pay'),
-            onTap: () => _pick(null),
-          ),
           if (widget.apps.isNotEmpty)
             SwitchListTile(
               value: _remember,
@@ -154,19 +145,4 @@ class UpiAppIcon extends StatelessWidget {
       ),
     );
   }
-}
-
-class _ChooserIcon extends StatelessWidget {
-  const _ChooserIcon();
-
-  @override
-  Widget build(BuildContext context) => Container(
-    width: 40,
-    height: 40,
-    decoration: BoxDecoration(
-      color: context.colors.sunken,
-      borderRadius: BorderRadius.circular(10),
-    ),
-    child: Icon(Icons.apps_rounded, color: context.colors.inkMuted),
-  );
 }
