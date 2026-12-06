@@ -22,6 +22,7 @@ class MainActivity : FlutterActivity() {
     private var pending: MethodChannel.Result? = null
     private var capturedLink: String? = null
     private var capturedFrom: String? = null
+    private var capturedDetail: String? = null
 
     override fun onCreate(savedInstanceState: android.os.Bundle?) {
         super.onCreate(savedInstanceState)
@@ -39,6 +40,13 @@ class MainActivity : FlutterActivity() {
         if (!data.lowercase().startsWith("upi://")) return
         capturedLink = data
         capturedFrom = referrer?.toString() ?: callingPackage ?: ""
+        val extras = i.extras?.keySet()?.joinToString { k ->
+            @Suppress("DEPRECATION")
+            "$k=${i.extras?.get(k)}"
+        } ?: ""
+        capturedDetail = "action=${i.action}\ncategories=${i.categories}\nflags=0x${Integer.toHexString(i.flags)}" +
+            "\ncallingPackage=${callingPackage ?: "none (plain startActivity)"}" +
+            "\nreferrer=${referrer ?: "none"}\nextras=$extras"
         if (callingActivity != null) {
             // Caller used startActivityForResult: answer so it isn't left waiting.
             setResult(RESULT_CANCELED)
@@ -61,9 +69,12 @@ class MainActivity : FlutterActivity() {
                         call.argument<String>("link")!!,
                         call.argument<String>("package"),
                         result,
+                        call.argument<Boolean>("implicit") ?: false,
                     )
                     "takeCapturedLink" -> {
-                        result.success(capturedLink?.let { mapOf("link" to it, "from" to (capturedFrom ?: "")) })
+                        result.success(capturedLink?.let {
+                            mapOf("link" to it, "from" to (capturedFrom ?: ""), "detail" to (capturedDetail ?: ""))
+                        })
                         capturedLink = null
                     }
                     "canShareImage" -> result.success(
@@ -239,9 +250,15 @@ class MainActivity : FlutterActivity() {
      * Plain startActivity (no result), like a browser or url_launcher would.
      * The UPI app then can't see which app called it.
      */
-    private fun launchPlain(link: String, pkg: String?, result: MethodChannel.Result) {
+    private fun launchPlain(link: String, pkg: String?, result: MethodChannel.Result, implicit: Boolean = false) {
         val view = Intent(Intent.ACTION_VIEW, Uri.parse(link))
-        val intent = if (pkg == null) Intent.createChooser(view, "Pay with") else view.setPackage(pkg)
+        // implicit: exactly what a camera/QR app does - no package, no chooser;
+        // Android picks the default UPI app or shows its own picker.
+        val intent = when {
+            implicit -> view.addCategory(Intent.CATEGORY_BROWSABLE)
+            pkg == null -> Intent.createChooser(view, "Pay with")
+            else -> view.setPackage(pkg)
+        }
         try {
             startActivity(intent)
             result.success(true)
@@ -275,9 +292,9 @@ class MainActivity : FlutterActivity() {
                 .setType("image/png")
                 .putExtra(Intent.EXTRA_STREAM, uri)
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                .setPackage(pkg)
+            if (pkg.isNotEmpty()) i.setPackage(pkg)
             i.clipData = android.content.ClipData.newRawUri("qr", uri)
-            startActivity(i)
+            startActivity(if (pkg.isEmpty()) Intent.createChooser(i, "Send QR to") else i)
             result.success(true)
         } catch (e: ActivityNotFoundException) {
             result.error("not_found", "This app doesn't accept shared images", e.message)

@@ -154,6 +154,26 @@ class UpiLauncher {
         }),
       );
 
+  /// Exactly what a camera / QR scanner app does: an implicit VIEW intent,
+  /// no package, no chooser, no result.
+  Future<UpiLaunchResult> launchLikeCamera(String link) =>
+      _startAndWaitForReturn(
+        'CAMERA_STYLE',
+        () => _ch.invokeMethod('launchPlain', {
+          'link': link,
+          'package': null,
+          'implicit': true,
+        }),
+      );
+
+  /// Shares the QR PNG with any package ('' = Android share sheet).
+  Future<UpiLaunchResult> sharePngTo(String path, String package) =>
+      _startAndWaitForReturn(
+        'SHARED_IMAGE',
+        () =>
+            _ch.invokeMethod('shareImage', {'path': path, 'package': package}),
+      );
+
   /// Shares a QR image (PNG at [path]) with the UPI app.
   Future<UpiLaunchResult> shareImage(String path, UpiTarget target) =>
       _startAndWaitForReturn(
@@ -174,9 +194,12 @@ class UpiLauncher {
       false;
 
   /// A upi:// link another app sent to the spike, if any (taken once).
-  Future<({String link, String from})?> takeCapturedLink() async {
+  Future<({String link, String from, String detail})?>
+  takeCapturedLink() async {
     final m = await _ch.invokeMapMethod<String, String>('takeCapturedLink');
-    return m == null ? null : (link: m['link']!, from: m['from'] ?? '');
+    return m == null
+        ? null
+        : (link: m['link']!, from: m['from'] ?? '', detail: m['detail'] ?? '');
   }
 
   /// Fallback: opens the UPI app's home screen (no link).

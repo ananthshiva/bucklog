@@ -55,13 +55,13 @@ class _HomeScreenState extends State<HomeScreen> {
       builder: (ctx) => AlertDialog(
         title: const Text('Captured a UPI link'),
         content: SelectableText(
-          'From: ${c.from.isEmpty ? 'unknown' : c.from}\n\n${c.link}',
+          'From: ${c.from.isEmpty ? 'unknown' : c.from}\n\n${c.link}\n\n${c.detail}',
         ),
         actions: [
           TextButton(
             onPressed: () async {
               await Clipboard.setData(
-                ClipboardData(text: 'from=${c.from}\n${c.link}'),
+                ClipboardData(text: 'from=${c.from}\n${c.link}\n${c.detail}'),
               );
               if (ctx.mounted) Navigator.pop(ctx, false);
             },

@@ -103,8 +103,12 @@ class _PayScreenState extends State<PayScreen> {
     UpiTarget target, {
     bool openOnly = false,
     bool shareImage = false,
+    bool cameraStyle = false,
+    String? sharePackage,
   }) async {
-    final link = shareImage ? qr.raw : _linkFor(target);
+    final link = (shareImage || sharePackage != null)
+        ? qr.raw
+        : _linkFor(target);
     if (link == null || _busy) return;
     setState(() => _busy = true);
     final installed = widget.installed
@@ -119,7 +123,11 @@ class _PayScreenState extends State<PayScreen> {
       signed: qr.isSigned,
       amountInQr: qr.hasAmount,
       amountPaise: _paise ?? 0,
-      variant: shareImage
+      variant: sharePackage != null
+          ? 'share_image_to:${sharePackage.isEmpty ? 'share_sheet' : sharePackage}'
+          : cameraStyle
+          ? 'camera_style:$_variant'
+          : shareImage
           ? 'share_image'
           : openOnly
           ? 'open_app'
@@ -129,7 +137,14 @@ class _PayScreenState extends State<PayScreen> {
     );
     // Saved as pending before leaving, so it survives the app being killed.
     await _log.save(a);
-    if (shareImage) {
+    if (sharePackage != null) {
+      a.result = await _launcher.sharePngTo(
+        await writeQrPng(qr.raw),
+        sharePackage,
+      );
+    } else if (cameraStyle) {
+      a.result = await _launcher.launchLikeCamera(link);
+    } else if (shareImage) {
       // Hand the UPI app the QR as a picture: it reads it like a scan.
       await Clipboard.setData(ClipboardData(text: formatPaise(_paise ?? 0)));
       a.result = await _launcher.shareImage(await writeQrPng(qr.raw), target);
@@ -267,29 +282,55 @@ class _PayScreenState extends State<PayScreen> {
                 ),
             ],
           ),
+          const SizedBox(height: 12),
+          Text('Like the phone camera', style: t.titleSmall),
+          Text(
+            'Camera style sends the selected link with no target app and no result, exactly as a camera app does. '
+            'Lens / share sheet send the QR picture, so Lens or another scanner reads it.',
+            style: t.bodySmall,
+          ),
           const SizedBox(height: 6),
-          OutlinedButton.icon(
-            onPressed: _busy
-                ? null
-                : () async {
-                    final messenger = ScaffoldMessenger.of(context);
-                    try {
-                      await _launcher.saveToGallery(await writeQrPng(qr.raw));
-                      messenger.showSnackBar(
-                        const SnackBar(
-                          content: Text(
-                            'QR saved to Pictures/Bucklog. Now use Open app (Paytm opens its scanner) and pick it from the gallery.',
-                          ),
-                        ),
-                      );
-                    } catch (e) {
-                      messenger.showSnackBar(
-                        SnackBar(content: Text('Could not save: $e')),
-                      );
-                    }
-                  },
-            icon: const Icon(Icons.save_alt),
-            label: const Text('Save QR to gallery'),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              FilledButton.tonal(
+                onPressed: _busy || _link == null
+                    ? null
+                    : () => _pay(
+                        const UpiTarget('Camera style', null),
+                        cameraStyle: true,
+                      ),
+                child: const Text('Camera style'),
+              ),
+              OutlinedButton(
+                onPressed: _busy
+                    ? null
+                    : () => _pay(
+                        const UpiTarget('Google Lens', null),
+                        sharePackage: 'com.google.ar.lens',
+                      ),
+                child: const Text('Lens app'),
+              ),
+              OutlinedButton(
+                onPressed: _busy
+                    ? null
+                    : () => _pay(
+                        const UpiTarget('Google app (Lens)', null),
+                        sharePackage: 'com.google.android.googlequicksearchbox',
+                      ),
+                child: const Text('Google app (Lens)'),
+              ),
+              OutlinedButton(
+                onPressed: _busy
+                    ? null
+                    : () => _pay(
+                        const UpiTarget('Share sheet', null),
+                        sharePackage: '',
+                      ),
+                child: const Text('Share sheet…'),
+              ),
+            ],
           ),
           const SizedBox(height: 4),
           OutlinedButton.icon(
