@@ -30,6 +30,8 @@ class PaymentDraft {
     this.upiApp,
     this.handoffMethod,
     this.settlesShareId,
+    this.importRef,
+    this.detailsDismissed = false,
   });
 
   final String payeeName;
@@ -51,6 +53,12 @@ class PaymentDraft {
   final String? upiApp;
   final String? handoffMethod;
   final int? settlesShareId;
+
+  /// Set when the payment comes from an imported statement.
+  final String? importRef;
+
+  /// Keeps an imported payment out of Pending's "Add details".
+  final bool detailsDismissed;
 }
 
 /// History filters. Empty filter = everything.
@@ -240,6 +248,7 @@ class PaymentsRepository {
         settlesShareId: r.settlesShareId,
         detailsDismissed: r.detailsDismissed,
         refundedPaise: refunded,
+        importRef: r.importRef,
         createdAt: r.createdAt,
         updatedAt: r.updatedAt,
       );
@@ -601,7 +610,13 @@ class PaymentsRepository {
       final payeeId = await _upsertPayee(d, d.tagIds.firstOrNull);
       final id = await _db
           .into(_db.payments)
-          .insert(_companion(d, payeeId, now).copyWith(createdAt: Value(now)));
+          .insert(
+            _companion(d, payeeId, now).copyWith(
+              createdAt: Value(now),
+              importRef: Value(d.importRef),
+              detailsDismissed: Value(d.detailsDismissed),
+            ),
+          );
       await _writeTags(id, d.tagIds);
       return id;
     });
@@ -771,6 +786,78 @@ class PaymentsRepository {
 
   Stream<List<Payment>> watchRefundsOf(int originalId) =>
       _watch(() => refundsOf(originalId), _paymentTables);
+
+  // ------------------------------------------------------------- importing
+
+  /// UPI payments, refunds left out, made between [from] and [to]: what a
+  /// statement's lines are matched against. Failed ones are included, since
+  /// a statement can show that a payment the person marked "No" went through.
+  Future<List<Payment>> importCandidates(DateTime from, DateTime to) async {
+    final rows = await (_db.select(_db.payments)
+          ..where(
+            (p) =>
+                _live(p) &
+                p.refundOfId.isNull() &
+                p.method.equals(PaymentMethod.upi.name) &
+                p.paidAt.isBiggerOrEqualValue(from) &
+                p.paidAt.isSmallerThanValue(to),
+          ))
+        .get();
+    return _hydrate(rows);
+  }
+
+  /// Which of [keys] are already on a payment (deleted ones included, so a
+  /// line the person deleted after importing stays deleted).
+  Future<Set<String>> knownImportRefs(Iterable<String> keys) async {
+    final all = keys.toSet().toList();
+    final found = <String>{};
+    for (var i = 0; i < all.length; i += 500) {
+      final chunk = all.sublist(i, math.min(i + 500, all.length));
+      final rows = await (_db.selectOnly(_db.payments)
+            ..addColumns([_db.payments.importRef])
+            ..where(_db.payments.importRef.isIn(chunk)))
+          .get();
+      found.addAll(rows.map((r) => r.read(_db.payments.importRef)).nonNulls);
+    }
+    return found;
+  }
+
+  /// The tag last used for this payee, by UPI ID or else by name.
+  Future<({String? name, int? tagId})> knownPayee({String? vpa, required String name}) async {
+    PayeeRow? row;
+    if (vpa != null) {
+      row = await (_db.select(_db.payees)..where((p) => p.vpa.equals(vpa.toLowerCase()))).getSingleOrNull();
+    }
+    row ??= await (_db.select(_db.payees)
+          ..where((p) => p.displayName.lower().equals(name.trim().toLowerCase()))
+          ..orderBy([(p) => OrderingTerm.desc(p.createdAt)])
+          ..limit(1))
+        .getSingleOrNull();
+    return (name: row?.displayName, tagId: row?.lastTagId);
+  }
+
+  /// Applies a reviewed import in one go: new payments, payments the
+  /// statement shows went through (confirmed), and payments it shows were
+  /// already recorded (only marked, so the line isn't offered again).
+  Future<List<int>> applyImport({
+    required List<PaymentDraft> create,
+    required List<({int id, String ref})> confirm,
+    required List<({int id, String ref})> mark,
+  }) => _db.transaction(() async {
+    final ids = <int>[];
+    for (final d in create) {
+      ids.add(await this.create(d));
+    }
+    for (final c in confirm) {
+      await this.confirm(c.id);
+      await _touch(c.id, PaymentsCompanion(importRef: Value(c.ref)));
+    }
+    for (final m in mark) {
+      await (_db.update(_db.payments)..where((p) => p.id.equals(m.id) & p.importRef.isNull()))
+          .write(PaymentsCompanion(importRef: Value(m.ref)));
+    }
+    return ids;
+  });
 
   /// All live payments for CSV export, oldest first.
   Future<List<Payment>> all() async {

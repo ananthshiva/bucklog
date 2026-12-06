@@ -7,6 +7,8 @@ import 'package:bucklog/app/app.dart';
 import 'package:bucklog/app/providers.dart';
 import 'package:bucklog/app/router.dart';
 import 'package:bucklog/core/db/database.dart';
+import 'package:bucklog/features/import/domain/statement.dart';
+import 'package:bucklog/features/import/import_screen.dart';
 import 'package:bucklog/features/pay/confirm_sheet.dart';
 import 'package:bucklog/features/pay/domain/upi_qr.dart';
 import 'package:bucklog/features/pay/payment_screen.dart';
@@ -202,6 +204,34 @@ void main() {
       await t.pump(const Duration(milliseconds: 50));
     }
   }
+
+  testWidgets('import review', (t) => shoot(t, '24-import-review', location: '/settings', then: (t) async {
+    DateTime at(int d, int h, int m) => DateTime(2026, 12, d, h, m);
+    StatementEntry paid(String name, int rupees, DateTime when, String ref, {String? vpa}) => StatementEntry(
+      payeeName: name, payeeVpa: vpa, amountPaise: rupees * 100, at: when,
+      direction: EntryDirection.debit, ref: ref,
+    );
+    final statement = ParsedStatement(
+      source: StatementSource.paytm,
+      format: 'Excel',
+      entries: [
+        paid('SRI LAKSHMI TIFFINS', 340, at(18, 19, 38), '634812000001', vpa: 'lakshmitiffins@okaxis'),
+        paid('Chai Point', 120, at(18, 16, 7), '634812000002', vpa: 'chaipoint@icici'),
+        paid('Zepto', 412, at(18, 11, 2), '634812000003', vpa: 'zepto@ybl'),
+        paid('Ramesh Kumar', 1500, at(17, 21, 40), '634812000004', vpa: 'ramesh.k@okhdfcbank'),
+        paid('BESCOM', 1284, at(17, 9, 15), '634812000005', vpa: 'bescom@billdesk'),
+        paid('Swiggy', 486, at(15, 21, 33), '634812000006', vpa: 'swiggy@icici'),
+        paid('Swiggy', 329, at(14, 13, 5), '634812000007', vpa: 'swiggy@icici'),
+        StatementEntry(payeeName: 'Asha', amountPaise: 50000, at: at(16, 9, 0), direction: EntryDirection.credit),
+      ],
+    );
+    rootNavigatorKey.currentState!.push(MaterialPageRoute<void>(builder: (_) => ImportScreen(statement: statement)));
+    for (var i = 0; i < 6; i++) {
+      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 60)));
+      await t.pump(const Duration(milliseconds: 200));
+    }
+  }));
+  testWidgets('import intro', (t) => shoot(t, '25-import', location: '/import'));
 
   testWidgets('split start', (t) => shoot(t, '18-split-start', location: '/split?payment=17'));
   testWidgets('split items', (t) => shoot(t, '19-split-items', location: '/split?payment=17', then: (t) async {

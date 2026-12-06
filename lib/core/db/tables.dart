@@ -31,6 +31,7 @@ class Tags extends Table {
 @TableIndex(name: 'payments_paid_at', columns: {#paidAt})
 @TableIndex(name: 'payments_status', columns: {#status})
 @TableIndex(name: 'payments_refund_of', columns: {#refundOfId})
+@TableIndex(name: 'payments_import_ref', columns: {#importRef})
 class Payments extends Table {
   IntColumn get id => integer().autoIncrement()();
   IntColumn get payeeId =>
@@ -65,6 +66,10 @@ class Payments extends Table {
     #id,
     onDelete: KeyAction.setNull,
   )();
+  /// Set on a payment that came from, or was matched to, a line of an
+  /// imported statement: the line's UPI reference ("upi:…") or another key.
+  /// A line whose key is already here is not imported again.
+  TextColumn get importRef => text().nullable()();
   BoolColumn get detailsDismissed =>
       boolean().withDefault(const Constant(false))();
   DateTimeColumn get createdAt => dateTime()();

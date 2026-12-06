@@ -5,6 +5,7 @@ import '../features/budgets/budgets_screen.dart';
 import '../features/history/history_screen.dart';
 import '../features/history/payment_detail_screen.dart';
 import '../features/home/home_screen.dart';
+import '../features/import/import_screen.dart';
 import '../features/insights/insights_screen.dart';
 import '../features/pay/paid_screen.dart';
 import '../features/pay/payment_screen.dart';
@@ -109,6 +110,11 @@ GoRouter buildRouter({String initialLocation = Routes.home}) => GoRouter(
       path: Routes.privacy,
       parentNavigatorKey: rootNavigatorKey,
       builder: (_, _) => const PrivacyScreen(),
+    ),
+    GoRoute(
+      path: Routes.importStatement,
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (_, _) => const ImportScreen(),
     ),
     GoRoute(
       path: Routes.backup,

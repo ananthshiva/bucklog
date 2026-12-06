@@ -2436,6 +2436,17 @@ class $PaymentsTable extends Payments
       'REFERENCES split_shares (id) ON DELETE SET NULL',
     ),
   );
+  static const VerificationMeta _importRefMeta = const VerificationMeta(
+    'importRef',
+  );
+  @override
+  late final GeneratedColumn<String> importRef = GeneratedColumn<String>(
+    'import_ref',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _detailsDismissedMeta = const VerificationMeta(
     'detailsDismissed',
   );
@@ -2504,6 +2515,7 @@ class $PaymentsTable extends Payments
     handoffMethod,
     refundOfId,
     settlesShareId,
+    importRef,
     detailsDismissed,
     createdAt,
     updatedAt,
@@ -2653,6 +2665,12 @@ class $PaymentsTable extends Payments
         ),
       );
     }
+    if (data.containsKey('import_ref')) {
+      context.handle(
+        _importRefMeta,
+        importRef.isAcceptableOrUnknown(data['import_ref']!, _importRefMeta),
+      );
+    }
     if (data.containsKey('details_dismissed')) {
       context.handle(
         _detailsDismissedMeta,
@@ -2765,6 +2783,10 @@ class $PaymentsTable extends Payments
         DriftSqlType.int,
         data['${effectivePrefix}settles_share_id'],
       ),
+      importRef: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}import_ref'],
+      ),
       detailsDismissed: attachedDatabase.typeMapping.read(
         DriftSqlType.bool,
         data['${effectivePrefix}details_dismissed'],
@@ -2815,6 +2837,11 @@ class PaymentRow extends DataClass implements Insertable<PaymentRow> {
   final String? handoffMethod;
   final int? refundOfId;
   final int? settlesShareId;
+
+  /// Set on a payment that came from, or was matched to, a line of an
+  /// imported statement: the line's UPI reference ("upi:…") or another key.
+  /// A line whose key is already here is not imported again.
+  final String? importRef;
   final bool detailsDismissed;
   final DateTime createdAt;
   final DateTime updatedAt;
@@ -2840,6 +2867,7 @@ class PaymentRow extends DataClass implements Insertable<PaymentRow> {
     this.handoffMethod,
     this.refundOfId,
     this.settlesShareId,
+    this.importRef,
     required this.detailsDismissed,
     required this.createdAt,
     required this.updatedAt,
@@ -2888,6 +2916,9 @@ class PaymentRow extends DataClass implements Insertable<PaymentRow> {
     if (!nullToAbsent || settlesShareId != null) {
       map['settles_share_id'] = Variable<int>(settlesShareId);
     }
+    if (!nullToAbsent || importRef != null) {
+      map['import_ref'] = Variable<String>(importRef);
+    }
     map['details_dismissed'] = Variable<bool>(detailsDismissed);
     map['created_at'] = Variable<DateTime>(createdAt);
     map['updated_at'] = Variable<DateTime>(updatedAt);
@@ -2933,6 +2964,9 @@ class PaymentRow extends DataClass implements Insertable<PaymentRow> {
       settlesShareId: settlesShareId == null && nullToAbsent
           ? const Value.absent()
           : Value(settlesShareId),
+      importRef: importRef == null && nullToAbsent
+          ? const Value.absent()
+          : Value(importRef),
       detailsDismissed: Value(detailsDismissed),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
@@ -2966,6 +3000,7 @@ class PaymentRow extends DataClass implements Insertable<PaymentRow> {
       handoffMethod: serializer.fromJson<String?>(json['handoffMethod']),
       refundOfId: serializer.fromJson<int?>(json['refundOfId']),
       settlesShareId: serializer.fromJson<int?>(json['settlesShareId']),
+      importRef: serializer.fromJson<String?>(json['importRef']),
       detailsDismissed: serializer.fromJson<bool>(json['detailsDismissed']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
@@ -2994,6 +3029,7 @@ class PaymentRow extends DataClass implements Insertable<PaymentRow> {
       'handoffMethod': serializer.toJson<String?>(handoffMethod),
       'refundOfId': serializer.toJson<int?>(refundOfId),
       'settlesShareId': serializer.toJson<int?>(settlesShareId),
+      'importRef': serializer.toJson<String?>(importRef),
       'detailsDismissed': serializer.toJson<bool>(detailsDismissed),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
@@ -3020,6 +3056,7 @@ class PaymentRow extends DataClass implements Insertable<PaymentRow> {
     Value<String?> handoffMethod = const Value.absent(),
     Value<int?> refundOfId = const Value.absent(),
     Value<int?> settlesShareId = const Value.absent(),
+    Value<String?> importRef = const Value.absent(),
     bool? detailsDismissed,
     DateTime? createdAt,
     DateTime? updatedAt,
@@ -3047,6 +3084,7 @@ class PaymentRow extends DataClass implements Insertable<PaymentRow> {
     settlesShareId: settlesShareId.present
         ? settlesShareId.value
         : this.settlesShareId,
+    importRef: importRef.present ? importRef.value : this.importRef,
     detailsDismissed: detailsDismissed ?? this.detailsDismissed,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
@@ -3084,6 +3122,7 @@ class PaymentRow extends DataClass implements Insertable<PaymentRow> {
       settlesShareId: data.settlesShareId.present
           ? data.settlesShareId.value
           : this.settlesShareId,
+      importRef: data.importRef.present ? data.importRef.value : this.importRef,
       detailsDismissed: data.detailsDismissed.present
           ? data.detailsDismissed.value
           : this.detailsDismissed,
@@ -3114,6 +3153,7 @@ class PaymentRow extends DataClass implements Insertable<PaymentRow> {
           ..write('handoffMethod: $handoffMethod, ')
           ..write('refundOfId: $refundOfId, ')
           ..write('settlesShareId: $settlesShareId, ')
+          ..write('importRef: $importRef, ')
           ..write('detailsDismissed: $detailsDismissed, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
@@ -3142,6 +3182,7 @@ class PaymentRow extends DataClass implements Insertable<PaymentRow> {
     handoffMethod,
     refundOfId,
     settlesShareId,
+    importRef,
     detailsDismissed,
     createdAt,
     updatedAt,
@@ -3169,6 +3210,7 @@ class PaymentRow extends DataClass implements Insertable<PaymentRow> {
           other.handoffMethod == this.handoffMethod &&
           other.refundOfId == this.refundOfId &&
           other.settlesShareId == this.settlesShareId &&
+          other.importRef == this.importRef &&
           other.detailsDismissed == this.detailsDismissed &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt &&
@@ -3194,6 +3236,7 @@ class PaymentsCompanion extends UpdateCompanion<PaymentRow> {
   final Value<String?> handoffMethod;
   final Value<int?> refundOfId;
   final Value<int?> settlesShareId;
+  final Value<String?> importRef;
   final Value<bool> detailsDismissed;
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
@@ -3217,6 +3260,7 @@ class PaymentsCompanion extends UpdateCompanion<PaymentRow> {
     this.handoffMethod = const Value.absent(),
     this.refundOfId = const Value.absent(),
     this.settlesShareId = const Value.absent(),
+    this.importRef = const Value.absent(),
     this.detailsDismissed = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
@@ -3241,6 +3285,7 @@ class PaymentsCompanion extends UpdateCompanion<PaymentRow> {
     this.handoffMethod = const Value.absent(),
     this.refundOfId = const Value.absent(),
     this.settlesShareId = const Value.absent(),
+    this.importRef = const Value.absent(),
     this.detailsDismissed = const Value.absent(),
     required DateTime createdAt,
     required DateTime updatedAt,
@@ -3272,6 +3317,7 @@ class PaymentsCompanion extends UpdateCompanion<PaymentRow> {
     Expression<String>? handoffMethod,
     Expression<int>? refundOfId,
     Expression<int>? settlesShareId,
+    Expression<String>? importRef,
     Expression<bool>? detailsDismissed,
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
@@ -3296,6 +3342,7 @@ class PaymentsCompanion extends UpdateCompanion<PaymentRow> {
       if (handoffMethod != null) 'handoff_method': handoffMethod,
       if (refundOfId != null) 'refund_of_id': refundOfId,
       if (settlesShareId != null) 'settles_share_id': settlesShareId,
+      if (importRef != null) 'import_ref': importRef,
       if (detailsDismissed != null) 'details_dismissed': detailsDismissed,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
@@ -3322,6 +3369,7 @@ class PaymentsCompanion extends UpdateCompanion<PaymentRow> {
     Value<String?>? handoffMethod,
     Value<int?>? refundOfId,
     Value<int?>? settlesShareId,
+    Value<String?>? importRef,
     Value<bool>? detailsDismissed,
     Value<DateTime>? createdAt,
     Value<DateTime>? updatedAt,
@@ -3346,6 +3394,7 @@ class PaymentsCompanion extends UpdateCompanion<PaymentRow> {
       handoffMethod: handoffMethod ?? this.handoffMethod,
       refundOfId: refundOfId ?? this.refundOfId,
       settlesShareId: settlesShareId ?? this.settlesShareId,
+      importRef: importRef ?? this.importRef,
       detailsDismissed: detailsDismissed ?? this.detailsDismissed,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
@@ -3410,6 +3459,9 @@ class PaymentsCompanion extends UpdateCompanion<PaymentRow> {
     if (settlesShareId.present) {
       map['settles_share_id'] = Variable<int>(settlesShareId.value);
     }
+    if (importRef.present) {
+      map['import_ref'] = Variable<String>(importRef.value);
+    }
     if (detailsDismissed.present) {
       map['details_dismissed'] = Variable<bool>(detailsDismissed.value);
     }
@@ -3446,6 +3498,7 @@ class PaymentsCompanion extends UpdateCompanion<PaymentRow> {
           ..write('handoffMethod: $handoffMethod, ')
           ..write('refundOfId: $refundOfId, ')
           ..write('settlesShareId: $settlesShareId, ')
+          ..write('importRef: $importRef, ')
           ..write('detailsDismissed: $detailsDismissed, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
@@ -4301,6 +4354,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     'payments_refund_of',
     'CREATE INDEX payments_refund_of ON payments (refund_of_id)',
   );
+  late final Index paymentsImportRef = Index(
+    'payments_import_ref',
+    'CREATE INDEX payments_import_ref ON payments (import_ref)',
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -4317,6 +4374,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     paymentsPaidAt,
     paymentsStatus,
     paymentsRefundOf,
+    paymentsImportRef,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -6396,6 +6454,7 @@ typedef $$PaymentsTableCreateCompanionBuilder = PaymentsCompanion Function({
   Value<String?> handoffMethod,
   Value<int?> refundOfId,
   Value<int?> settlesShareId,
+  Value<String?> importRef,
   Value<bool> detailsDismissed,
   required DateTime createdAt,
   required DateTime updatedAt,
@@ -6420,6 +6479,7 @@ typedef $$PaymentsTableUpdateCompanionBuilder = PaymentsCompanion Function({
   Value<String?> handoffMethod,
   Value<int?> refundOfId,
   Value<int?> settlesShareId,
+  Value<String?> importRef,
   Value<bool> detailsDismissed,
   Value<DateTime> createdAt,
   Value<DateTime> updatedAt,
@@ -6601,6 +6661,11 @@ class $$PaymentsTableFilterComposer
 
   ColumnFilters<String> get handoffMethod => $composableBuilder(
     column: $table.handoffMethod,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get importRef => $composableBuilder(
+    column: $table.importRef,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -6828,6 +6893,11 @@ class $$PaymentsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get importRef => $composableBuilder(
+    column: $table.importRef,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<bool> get detailsDismissed => $composableBuilder(
     column: $table.detailsDismissed,
     builder: (column) => ColumnOrderings(column),
@@ -6979,6 +7049,9 @@ class $$PaymentsTableAnnotationComposer
     column: $table.handoffMethod,
     builder: (column) => column,
   );
+
+  GeneratedColumn<String> get importRef =>
+      $composableBuilder(column: $table.importRef, builder: (column) => column);
 
   GeneratedColumn<bool> get detailsDismissed => $composableBuilder(
     column: $table.detailsDismissed,
@@ -7166,6 +7239,7 @@ class $$PaymentsTableTableManager
                 Value<String?> handoffMethod = const Value.absent(),
                 Value<int?> refundOfId = const Value.absent(),
                 Value<int?> settlesShareId = const Value.absent(),
+                Value<String?> importRef = const Value.absent(),
                 Value<bool> detailsDismissed = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
@@ -7189,6 +7263,7 @@ class $$PaymentsTableTableManager
                 handoffMethod: handoffMethod,
                 refundOfId: refundOfId,
                 settlesShareId: settlesShareId,
+                importRef: importRef,
                 detailsDismissed: detailsDismissed,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
@@ -7214,6 +7289,7 @@ class $$PaymentsTableTableManager
                 Value<String?> handoffMethod = const Value.absent(),
                 Value<int?> refundOfId = const Value.absent(),
                 Value<int?> settlesShareId = const Value.absent(),
+                Value<String?> importRef = const Value.absent(),
                 Value<bool> detailsDismissed = const Value.absent(),
                 required DateTime createdAt,
                 required DateTime updatedAt,
@@ -7237,6 +7313,7 @@ class $$PaymentsTableTableManager
                 handoffMethod: handoffMethod,
                 refundOfId: refundOfId,
                 settlesShareId: settlesShareId,
+                importRef: importRef,
                 detailsDismissed: detailsDismissed,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
