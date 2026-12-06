@@ -146,3 +146,11 @@ Bucklog has no QR scanner. **Pay with UPI** asks for the amount (payee, tags,
 note, photo optional), saves the payment as Pending, copies the amount, and
 opens the chosen UPI app's home screen. The person scans and pays there, and
 Bucklog asks "Did it go through?" on return.
+
+## Round 6: 6 Dec 2026, links fired from Chrome (the Dhyan Pay / web app idea)
+
+A plain web page opened in Chrome, with the friend's QR and Raju Roy's QR at
+₹1, sent `upi://`, Chrome `intent://` links aimed at GPay, Paytm and PhonePe,
+and each app's own scheme (`tez://`, `paytmmp://`, `phonepe://`). **None went
+through**: same refusals as from the app. Launching from a browser doesn't get
+around the block, so the open-the-app flow stays.
