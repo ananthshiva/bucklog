@@ -22,6 +22,7 @@ class _PayScreenState extends State<PayScreen> {
   final _log = AttemptLog();
   String _variant = 'raw';
   bool _plain = false;
+  bool _imageWithAmount = false;
   bool _busy = false;
 
   UpiQr get qr => widget.qr;
@@ -123,7 +124,9 @@ class _PayScreenState extends State<PayScreen> {
       signed: qr.isSigned,
       amountInQr: qr.hasAmount,
       amountPaise: _paise ?? 0,
-      variant: sharePackage != null
+      variant: (shareImage && _imageWithAmount)
+          ? 'share_image+amount'
+          : sharePackage != null
           ? 'share_image_to:${sharePackage.isEmpty ? 'share_sheet' : sharePackage}'
           : cameraStyle
           ? 'camera_style:$_variant'
@@ -147,7 +150,10 @@ class _PayScreenState extends State<PayScreen> {
     } else if (shareImage) {
       // Hand the UPI app the QR as a picture: it reads it like a scan.
       await Clipboard.setData(ClipboardData(text: formatPaise(_paise ?? 0)));
-      a.result = await _launcher.shareImage(await writeQrPng(qr.raw), target);
+      a.result = await _launcher.shareImage(
+        await writeQrPng(imageText),
+        target,
+      );
     } else if (openOnly) {
       // Fallback path: copy the UPI ID, open the app, user pays inside it.
       await Clipboard.setData(ClipboardData(text: qr.payeeVpa));
@@ -261,6 +267,15 @@ class _PayScreenState extends State<PayScreen> {
           for (final target in UpiTarget.all) _payButton(target),
           const SizedBox(height: 12),
           Text('Or share the QR as an image to', style: t.titleSmall),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Put the amount in the QR image'),
+            subtitle: const Text(
+              'Uses the selected link (with am) instead of the QR as scanned',
+            ),
+            value: _imageWithAmount,
+            onChanged: (v) => setState(() => _imageWithAmount = v),
+          ),
           Text(
             'The QR is sent unchanged, as a picture, like sharing it from the gallery. '
             'Type the amount in the UPI app if it asks (it\'s copied).',
