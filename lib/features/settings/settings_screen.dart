@@ -113,6 +113,13 @@ class SettingsScreen extends ConsumerWidget {
                   onTap: () => context.push(Routes.backup),
                 ),
                 ListTile(
+                  leading: const Icon(Icons.receipt_long_outlined),
+                  title: const Text('Import statement'),
+                  subtitle: const Text('Add expenses from Paytm, PhonePe or Google Pay history'),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => context.push(Routes.importStatement),
+                ),
+                ListTile(
                   leading: const Icon(Icons.table_view_outlined),
                   title: const Text('Export payments'),
                   subtitle: const Text('A CSV file through the share sheet'),

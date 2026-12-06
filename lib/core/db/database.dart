@@ -55,13 +55,20 @@ class AppDatabase extends _$AppDatabase {
   factory AppDatabase.memory() => AppDatabase(NativeDatabase.memory());
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onCreate: (m) async {
       await m.createAll();
       await _seedStarterTags();
+    },
+    onUpgrade: (m, from, to) async {
+      if (from < 2) {
+        // Statement import.
+        await m.addColumn(payments, payments.importRef);
+        await m.createIndex(paymentsImportRef);
+      }
     },
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');

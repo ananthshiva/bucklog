@@ -158,6 +158,7 @@ class Payment {
     this.settlesShareId,
     this.detailsDismissed = false,
     this.refundedPaise = 0,
+    this.importRef,
   });
 
   final int id;
@@ -190,6 +191,9 @@ class Payment {
 
   /// Set on a pay-back: the split share it settles.
   final int? settlesShareId;
+
+  /// Key of the statement line this payment came from or was matched to.
+  final String? importRef;
 
   /// The person chose "no details" for this payment in Pending.
   final bool detailsDismissed;

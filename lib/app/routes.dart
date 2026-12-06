@@ -20,6 +20,7 @@ abstract final class Routes {
   static String splitPayment(int paymentId) => '/split?payment=$paymentId';
   static String splitBill(int billId) => '/splits/$billId';
   static const backup = '/backup';
+  static const importStatement = '/import';
   static const privacy = '/privacy';
   static const welcome = '/welcome';
 }
