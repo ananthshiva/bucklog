@@ -107,8 +107,9 @@ class _PayScreenState extends State<PayScreen> {
     bool cameraStyle = false,
     String? sharePackage,
   }) async {
+    final imageText = _imageWithAmount ? (_link ?? qr.raw) : qr.raw;
     final link = (shareImage || sharePackage != null)
-        ? qr.raw
+        ? imageText
         : _linkFor(target);
     if (link == null || _busy) return;
     setState(() => _busy = true);
@@ -142,7 +143,7 @@ class _PayScreenState extends State<PayScreen> {
     await _log.save(a);
     if (sharePackage != null) {
       a.result = await _launcher.sharePngTo(
-        await writeQrPng(qr.raw),
+        await writeQrPng(imageText),
         sharePackage,
       );
     } else if (cameraStyle) {
