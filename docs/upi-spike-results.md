@@ -91,3 +91,21 @@ Looking for a way to open each UPI app's own QR scanner. None of these are docum
 Fallback design: Paytm → open its scanner directly with the link above,
 checking first that it still resolves; GPay and PhonePe → open the app's home
 screen. In every case the UPI ID is copied first, and the user confirms on return.
+
+## Round 4: 6 Dec 2026, plain launch (startActivity, no result)
+
+Same small shop QR (Raju Roy), Paytm. Plain launch refused it with every link:
+raw, minimal, minimal + `mc`, no amount (typed inside Paytm), and the
+`paytmmp://` scheme. So neither the launch method, the prefilled amount nor
+the link format is the cause. Paytm blocks link-started payments to this payee.
+
+## Final verdict
+
+- The one-tap link handoff fails for personal QRs and unsigned shop stickers,
+  in GPay and Paytm, with every link and launch variant tried.
+- Still untested: a signed business QR (non-empty `sign`), e.g. a chain store's
+  GPay/PhonePe/Paytm Business QR.
+- Recommended Pay flow: record the payment, copy the UPI ID, then open the UPI
+  app (Paytm straight to its scanner, GPay and PhonePe at home) and ask "Did it go
+  through?" on return. Keep the link handoff only for signed QRs, with a manual
+  switch to try it on any QR.
