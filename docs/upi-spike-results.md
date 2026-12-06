@@ -126,3 +126,15 @@ with no amount, and the amount was typed in GPay.
 
 Next: the same with the amount inside the QR image, and on a merchant QR.
 - PhonePe: sharing the QR image doesn't work (checked by Ananth, 6 Dec).
+- PhonePe: none of the guessed scanner links open its scanner (set up, 6 Dec).
+
+## Solution
+
+| App | Pay route | Taps at the counter |
+|---|---|---|
+| GPay | Share the QR image to GPay (it reads it like its own scan) | One tap in Bucklog, then PIN |
+| Paytm | Open Paytm's scanner (`paytmmp://cash_wallet?featuretype=scanner`), scan again | One extra scan |
+| PhonePe | Open PhonePe's home screen, tap Scan, scan again | One extra tap and scan |
+
+In every case Bucklog saves the payment as Pending first, copies the UPI ID and
+amount, and asks "Did it go through?" on return. GPay is the recommended default.
