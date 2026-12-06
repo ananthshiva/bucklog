@@ -125,3 +125,4 @@ payment isn't treated as started by another app. The QR was sent unchanged,
 with no amount, and the amount was typed in GPay.
 
 Next: the same with the amount inside the QR image, and on a merchant QR.
+- PhonePe: sharing the QR image doesn't work (checked by Ananth, 6 Dec).
