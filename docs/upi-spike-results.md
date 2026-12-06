@@ -69,3 +69,25 @@ Round 3 checks whether proper shop QRs still work with the link.
 - What each app returns after a successful payment
 - BHIM and PhonePe (need a phone that has them)
 - A dynamic merchant QR with the amount in it, and a signed QR (`sign=`)
+
+## Round 3: 5 Dec 2026, small shop QR (Raju Roy, `@iob`, `mc=5699`, empty `sign`)
+
+Paytm refused it with the minimal link, mode=02 and the `paytmmp://` scheme.
+(The spike's raw link for this QR had a duplicate empty `am=`, but the minimal
+link didn't, and it was refused too.)
+
+## Scanner probe: 6 Dec 2026
+
+Looking for a way to open each UPI app's own QR scanner. None of these are documented.
+
+| App | Link | Result |
+|---|---|---|
+| Paytm | `paytmmp://cash_wallet?featuretype=scanner` | **Scanner opened** |
+| Paytm | `paytmmp://scan`, `paytmmp://scan_qr` | Some other screen |
+| GPay | `tez://upi/scan`, `gpay://upi/scan`, `tez://upi/qr` | App home (Scan button is one tap away) |
+| GPay | `tez://scan`, zxing SCAN action | Not handled |
+| PhonePe | all guesses | Not handled (PhonePe not set up on this phone) |
+
+Fallback design: Paytm → open its scanner directly with the link above,
+checking first that it still resolves; GPay and PhonePe → open the app's home
+screen. In every case the UPI ID is copied first, and the user confirms on return.
