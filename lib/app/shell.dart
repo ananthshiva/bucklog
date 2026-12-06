@@ -1,26 +1,27 @@
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/theme/tokens.dart';
-import 'routes.dart';
+import '../features/pay/payment_screen.dart';
 
-/// The tab scaffold: Home, History, Scan (centre), Insights, Settings.
-class AppShell extends StatelessWidget {
+/// The tab scaffold: Home, History, Pay with UPI (centre), Insights, Settings.
+class AppShell extends ConsumerWidget {
   const AppShell({super.key, required this.shell});
   final StatefulNavigationShell shell;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return Scaffold(
       body: shell,
       extendBody: false,
       bottomNavigationBar: BucklogNavBar(
         index: shell.currentIndex,
         onSelect: (i) => shell.goBranch(i, initialLocation: i == shell.currentIndex),
-        onScan: () {
+        onPay: () {
           HapticFeedback.selectionClick();
-          context.push(Routes.scan);
+          openPayWithUpi(context, ref);
         },
       ),
     );
@@ -45,12 +46,12 @@ class BucklogNavBar extends StatelessWidget {
     super.key,
     required this.index,
     required this.onSelect,
-    required this.onScan,
+    required this.onPay,
   });
 
   final int index;
   final ValueChanged<int> onSelect;
-  final VoidCallback onScan;
+  final VoidCallback onPay;
 
   @override
   Widget build(BuildContext context) {
@@ -117,7 +118,7 @@ class BucklogNavBar extends StatelessWidget {
             children: [
               dest(0),
               dest(1),
-              Expanded(child: Center(child: ScanButton(onPressed: onScan))),
+              Expanded(child: Center(child: PayButton(onPressed: onPay))),
               dest(2),
               dest(3),
             ],
@@ -128,9 +129,9 @@ class BucklogNavBar extends StatelessWidget {
   }
 }
 
-/// The big round Scan button in the middle of the nav bar.
-class ScanButton extends StatelessWidget {
-  const ScanButton({super.key, required this.onPressed, this.size = 58});
+/// The big round Pay with UPI button in the middle of the nav bar.
+class PayButton extends StatelessWidget {
+  const PayButton({super.key, required this.onPressed, this.size = 58});
   final VoidCallback onPressed;
   final double size;
 
@@ -139,7 +140,7 @@ class ScanButton extends StatelessWidget {
     final s = context.scheme;
     return Semantics(
       button: true,
-      label: 'Scan and pay',
+      label: 'Pay with UPI',
       excludeSemantics: true,
       child: Material(
         color: s.primary,
@@ -152,7 +153,7 @@ class ScanButton extends StatelessWidget {
           child: SizedBox(
             width: size,
             height: size,
-            child: Icon(Icons.qr_code_scanner_rounded, color: s.onPrimary, size: 28),
+            child: Icon(Icons.currency_rupee_rounded, color: s.onPrimary, size: 28),
           ),
         ),
       ),

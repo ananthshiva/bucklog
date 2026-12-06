@@ -4,10 +4,14 @@ import '../../core/money/money.dart';
 import '../../features/pay/domain/upi_qr.dart';
 import 'upi_apps.dart';
 
-/// How Bucklog hands a payment to the UPI app. The spike showed that apps
-/// refuse link payments to some payees, so the method is a strategy that can
-/// be swapped (per payee type, per app, or globally) without touching the
-/// payment screen.
+/// How Bucklog hands a payment to the UPI app.
+///
+/// The UPI spike (docs/upi-spike-results.md) showed GPay and Paytm refuse
+/// payments started from another app with a upi:// link for personal and
+/// small-shop payees, whatever the link looks like. So Bucklog records the
+/// payment and opens the UPI app's home screen ([openApp]); the person pays
+/// there with the app's own scanner. [link] is kept for a future rule (e.g.
+/// signed business QRs) but is not used today.
 enum HandoffMethod {
   /// The raw QR as a upi://pay link with the amount filled in.
   link('link'),
@@ -23,14 +27,15 @@ enum HandoffMethod {
 
 class HandoffRequest {
   const HandoffRequest({
-    required this.payeeVpa,
+    this.payeeVpa,
     required this.amountPaise,
     required this.app,
     this.payeeName,
     this.qr,
   });
 
-  final String payeeVpa;
+  /// Known only when the payment came from a QR or a saved payee.
+  final String? payeeVpa;
   final String? payeeName;
   final int amountPaise;
 
@@ -59,7 +64,11 @@ class LinkHandoff implements PaymentHandoff {
 
   /// The link the UPI app receives.
   static String linkFor(HandoffRequest r) {
-    final qr = r.qr ?? UpiQr.parse(_linkFromVpa(r.payeeVpa, r.payeeName));
+    final vpa = r.payeeVpa;
+    if (r.qr == null && vpa == null) {
+      throw ArgumentError('A link needs a QR or a UPI ID');
+    }
+    final qr = r.qr ?? UpiQr.parse(_linkFromVpa(vpa!, r.payeeName));
     return qr.buildLink(amountPaise: r.amountPaise);
   }
 
@@ -76,7 +85,8 @@ class LinkHandoff implements PaymentHandoff {
       _platform.launchLink(linkFor(r), package: r.app?.package);
 }
 
-/// The fallback: copy the UPI ID, open the app, the person pays inside it.
+/// Bucklog's way to pay: copy the UPI ID (or, without one, the amount), open
+/// the app's home screen, and the person scans and pays inside it.
 class OpenAppHandoff implements PaymentHandoff {
   const OpenAppHandoff(this._platform, {Future<void> Function(String)? copy})
     : _copy = copy ?? _clipboard;
@@ -95,23 +105,27 @@ class OpenAppHandoff implements PaymentHandoff {
     if (app == null) {
       return const UpiLaunchFailed('no_app', 'Pick a UPI app to open');
     }
-    await _copy(r.payeeVpa);
+    await _copy(r.payeeVpa ?? paiseToEditable(r.amountPaise));
     return _platform.openApp(app.package);
   }
 
   /// What to tell the person before the app opens.
-  static String hint(HandoffRequest r) =>
-      'UPI ID copied. In ${r.app?.shortName ?? 'your UPI app'}, pay '
-      '${formatRupees(r.amountPaise)} to ${r.payeeVpa}, then come back.';
+  static String hint(HandoffRequest r) {
+    final app = r.app?.shortName ?? 'your UPI app';
+    final amount = formatRupees(r.amountPaise);
+    return r.payeeVpa == null
+        ? 'Scan and pay $amount in $app (amount copied), then come back.'
+        : 'UPI ID copied. In $app, pay $amount to ${r.payeeVpa}, then come back.';
+  }
 }
 
-/// Picks the handoff for a payment. Today: the link, with "Open app" as the
-/// person's fallback. Swap the rule here when the handoff tests settle.
+/// Picks the handoff for a payment. Every payment opens the UPI app (see
+/// [HandoffMethod]); swap the rule here if links start working.
 class HandoffPolicy {
   const HandoffPolicy(this._platform);
   final UpiPlatform _platform;
 
-  PaymentHandoff primaryFor(HandoffRequest r) => LinkHandoff(_platform);
+  PaymentHandoff primaryFor(HandoffRequest r) => OpenAppHandoff(_platform);
   PaymentHandoff fallbackFor(HandoffRequest r) => OpenAppHandoff(_platform);
 
   PaymentHandoff byMethod(HandoffMethod m) => switch (m) {

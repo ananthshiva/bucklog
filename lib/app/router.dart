@@ -8,7 +8,6 @@ import '../features/home/home_screen.dart';
 import '../features/insights/insights_screen.dart';
 import '../features/pay/paid_screen.dart';
 import '../features/pay/payment_screen.dart';
-import '../features/pay/scan_screen.dart';
 import '../features/pending/pending_screen.dart';
 import '../features/onboarding/onboarding_screen.dart';
 import '../features/settings/backup_screen.dart';
@@ -59,18 +58,6 @@ GoRouter buildRouter({String initialLocation = Routes.home}) => GoRouter(
           ],
         ),
       ],
-    ),
-    GoRoute(
-      path: Routes.scan,
-      parentNavigatorKey: rootNavigatorKey,
-      pageBuilder: (_, s) => MaterialPage(
-        fullscreenDialog: true,
-        child: ScanScreen(
-          purpose: s.extra is ScanPurpose ? s.extra! as ScanPurpose : ScanPurpose.pay,
-          payBack: s.extra is PayBack ? s.extra! as PayBack : null,
-          openGallery: s.uri.queryParameters['gallery'] == '1',
-        ),
-      ),
     ),
     GoRoute(
       path: Routes.pay,

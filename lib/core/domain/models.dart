@@ -21,7 +21,7 @@ enum PaymentMethod {
   };
 }
 
-/// A payment's lifecycle. A scan-and-pay payment is saved as [pending]
+/// A payment's lifecycle. A Pay with UPI payment is saved as [pending]
 /// *before* the UPI app opens, so it survives the app being killed; it becomes
 /// [confirmed] only when the person says it went through.
 enum PaymentStatus {

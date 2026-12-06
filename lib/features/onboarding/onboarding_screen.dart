@@ -193,8 +193,8 @@ class _HowItWorks extends StatelessWidget {
       body: 'Bucklog never touches your money or your PIN.',
       extra: Column(
         children: [
-          step(Icons.qr_code_scanner_rounded, 'Scan in Bucklog', 'Type the amount, pick a tag. Everything else is optional.'),
-          step(Icons.account_balance_wallet_outlined, 'Pay in your UPI app', 'GPay, PhonePe or Paytm opens. You enter your PIN there.'),
+          step(Icons.currency_rupee_rounded, 'Pay with UPI in Bucklog', 'Type the amount, pick a tag. Everything else is optional.'),
+          step(Icons.account_balance_wallet_outlined, 'Scan and pay in your UPI app', 'GPay, PhonePe or Paytm opens. Scan the QR there and enter your PIN.'),
           step(Icons.check_circle_outline_rounded, 'Say if it went through', 'Only confirmed payments count. Anything unanswered waits in Needs you.'),
         ],
       ),

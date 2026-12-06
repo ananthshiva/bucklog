@@ -612,7 +612,7 @@ class _SpendMap extends StatelessWidget {
       return const EmptyState(
         icon: Icons.map_outlined,
         title: 'No places yet',
-        message: 'Payments you scan save where you were, and show up here as pins.',
+        message: 'Payments you make with Bucklog save where you were, and show up here as pins.',
       );
     }
     final latLngs = [for (final p in pts) LatLng(p.location!.lat, p.location!.lng)];

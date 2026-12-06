@@ -9,6 +9,7 @@ import '../../services/upi/payment_handoff.dart';
 import '../../services/upi/upi_apps.dart';
 import 'confirm_sheet.dart';
 import 'domain/upi_qr.dart';
+import 'upi_app_picker.dart';
 
 /// How a payment attempt ended, from Bucklog's side.
 enum PayOutcome { paid, discarded, pending }
@@ -36,7 +37,9 @@ Future<PayOutcome> runHandoff(
       upiApp: currentRequest.app?.package,
       handoffMethod: currentHandoff.method.id,
     );
-    if (currentHandoff.method == HandoffMethod.openApp && context.mounted) {
+    if (currentHandoff.method == HandoffMethod.openApp &&
+        currentRequest.app != null &&
+        context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(OpenAppHandoff.hint(currentRequest))),
       );
@@ -48,18 +51,17 @@ Future<PayOutcome> runHandoff(
       final next = await _launchFailed(context, currentRequest, result);
       if (!context.mounted) return PayOutcome.pending;
       switch (next) {
-        case _FailNext.openApp:
-          currentHandoff = ref.read(handoffPolicyProvider).fallbackFor(currentRequest);
-          continue;
         case _FailNext.chooser:
+          final choice = await resolveUpiApp(context, ref, forceAsk: true);
+          if (choice == null || !context.mounted) return PayOutcome.pending;
           currentRequest = HandoffRequest(
             payeeVpa: currentRequest.payeeVpa,
             payeeName: currentRequest.payeeName,
             amountPaise: currentRequest.amountPaise,
             qr: currentRequest.qr,
-            app: null,
+            app: choice.app,
           );
-          currentHandoff = ref.read(handoffPolicyProvider).byMethod(HandoffMethod.link);
+          currentHandoff = ref.read(handoffPolicyProvider).primaryFor(currentRequest);
           continue;
         case _FailNext.keep:
         case null:
@@ -97,7 +99,7 @@ Future<void> discardPayment(WidgetRef ref, int paymentId) async {
 }
 
 /// Answers an unconfirmed payment from Pending or on app start. "Try again"
-/// reopens the UPI app when the payment came from a scan.
+/// reopens the UPI app it was paid with.
 Future<PayOutcome> resolveUnconfirmed(
   BuildContext context,
   WidgetRef ref,
@@ -106,8 +108,7 @@ Future<PayOutcome> resolveUnconfirmed(
 }) async {
   final apps = await ref.read(installedUpiAppsProvider.future);
   final app = apps.where((a) => a.package == payment.upiApp).firstOrNull;
-  final vpa = payment.payeeVpa;
-  final canRetry = vpa != null;
+  final canRetry = app != null;
   if (!context.mounted) return PayOutcome.pending;
   final answer = await askDidItGoThrough(
     context,
@@ -134,7 +135,7 @@ Future<PayOutcome> resolveUnconfirmed(
         qr = null;
       }
       final request = HandoffRequest(
-        payeeVpa: vpa!,
+        payeeVpa: payment.payeeVpa,
         payeeName: payment.payeeName,
         amountPaise: payment.amountPaise,
         qr: qr,
@@ -151,7 +152,7 @@ Future<PayOutcome> resolveUnconfirmed(
   }
 }
 
-enum _FailNext { openApp, chooser, keep }
+enum _FailNext { chooser, keep }
 
 Future<_FailNext?> _launchFailed(
   BuildContext context,
@@ -181,14 +182,7 @@ Future<_FailNext?> _launchFailed(
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: Space.xl),
-          if (r.app != null) ...[
-            FilledButton(
-              onPressed: () => Navigator.pop(context, _FailNext.openApp),
-              child: Text('Open ${r.app!.shortName} and paste UPI ID'),
-            ),
-            const SizedBox(height: Space.sm),
-          ],
-          OutlinedButton(
+          FilledButton(
             onPressed: () => Navigator.pop(context, _FailNext.chooser),
             child: const Text('Pick another UPI app'),
           ),

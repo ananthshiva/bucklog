@@ -7,7 +7,7 @@ import 'domain/upi_qr.dart';
 
 /// What the payment screen is doing.
 enum PaymentFormMode {
-  /// Scan and pay: hands off to a UPI app.
+  /// Pay with UPI: record the payment, then open a UPI app to pay in.
   pay,
 
   /// Record a past or cash payment: saved straight away.
@@ -74,7 +74,10 @@ class PaymentFormController extends ChangeNotifier {
 
   /// Only the amount is required to pay; the payee is required to record.
   bool get canSubmit =>
-      hasValidAmount && (mode == PaymentFormMode.pay ? _payeeVpa != null : hasPayee);
+      hasValidAmount && (mode == PaymentFormMode.pay || hasPayee);
+
+  /// Saved as the payee when paying without naming one.
+  static const unnamedPayee = 'UPI payment';
 
   String get displayPayeeName {
     final n = _payeeName.trim();
@@ -213,7 +216,7 @@ class PaymentFormController extends ChangeNotifier {
       share = (amount * o.mySharePaise / o.amountPaise).round().clamp(0, amount);
     }
     return PaymentDraft(
-      payeeName: displayPayeeName,
+      payeeName: displayPayeeName.isEmpty ? unnamedPayee : displayPayeeName,
       payeeVpa: _payeeVpa,
       merchantCode: _merchantCode,
       amountPaise: amount,
