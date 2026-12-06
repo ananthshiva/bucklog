@@ -109,3 +109,19 @@ the link format is the cause. Paytm blocks link-started payments to this payee.
   app (Paytm straight to its scanner, GPay and PhonePe at home) and ask "Did it go
   through?" on return. Keep the link handoff only for signed QRs, with a manual
   switch to try it on any QR.
+
+## Round 5: 6 Dec 2026, image share and camera-style launch (friend's personal QR, ₹1)
+
+| Route | Result |
+|---|---|
+| **Share QR image (PNG, ACTION_SEND) to GPay** | **Went through** |
+| Share QR image to Paytm | Paytm doesn't accept shared images |
+| Share QR image to Google Lens | Didn't go through |
+| Camera-style link (implicit VIEW, no package, no result) | Refused |
+
+**Breakthrough:** handing GPay the QR as a picture works where every link
+failed, for the same personal QR. GPay reads it like its own scan, so the
+payment isn't treated as started by another app. The QR was sent unchanged,
+with no amount, and the amount was typed in GPay.
+
+Next: the same with the amount inside the QR image, and on a merchant QR.
