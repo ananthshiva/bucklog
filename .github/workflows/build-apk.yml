@@ -1,5 +1,8 @@
 name: Build APK
 
+# Pull requests run only the fast checks (analyze and tests). The APK is built
+# on pushes to main, or by hand from any branch with "Run workflow" on the
+# Actions tab when you want a test build before merging.
 on:
   push:
     branches: [main]
@@ -19,7 +22,9 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-java@v6
+      # Java and Gradle are only needed for the APK build.
+      - if: github.event_name != 'pull_request'
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '17'
@@ -31,8 +36,10 @@ jobs:
           channel: stable
           cache: true
       # The NDK and CMake that plugins need aren't on the runner image and
-      # took about 7 minutes to download on every build.
-      - uses: actions/cache@v5
+      # took about 7 minutes to download on every build. Only the APK build
+      # needs them, so pull requests skip this.
+      - if: github.event_name != 'pull_request'
+        uses: actions/cache@v5
         with:
           path: |
             /usr/local/lib/android/sdk/ndk
@@ -45,8 +52,10 @@ jobs:
       # Release builds signed with the debug key (see android/app/build.gradle.kts),
       # good for side-loading onto test phones. One APK per CPU type keeps each
       # small; almost every phone wants arm64-v8a.
-      - run: flutter build apk --release --split-per-abi
-      - uses: actions/upload-artifact@v7
+      - if: github.event_name != 'pull_request'
+        run: flutter build apk --release --split-per-abi
+      - if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v7
         with:
           name: bucklog-apk
           path: build/app/outputs/flutter-apk/app-*-release.apk
