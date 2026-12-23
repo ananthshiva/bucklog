@@ -24,6 +24,18 @@ jobs:
       contents: write # to publish the APK as a release
     steps:
       - uses: actions/checkout@v7
+      # Checked first, so a missing key fails in seconds instead of publishing an
+      # APK that can't update the installed app.
+      - if: github.event_name != 'pull_request'
+        env:
+          KEY: ${{ secrets.SIGNING_KEY_BASE64 }}
+          PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEY" ] || [ -z "$PASSWORD" ]; then
+            echo "::error::Add the SIGNING_KEY_BASE64 and SIGNING_KEY_PASSWORD repository secrets (see README)."
+            exit 1
+          fi
+          printf '%s' "$KEY" | base64 --decode > "$RUNNER_TEMP/bucklog-release.p12"
       # Java and Gradle are only needed for the APK build.
       - if: github.event_name != 'pull_request'
         uses: actions/setup-java@v6
@@ -51,12 +63,15 @@ jobs:
       - run: flutter pub get
       - run: flutter analyze
       - run: flutter test
-      # Release builds signed with the debug key (see android/app/build.gradle.kts),
+      # Release builds signed with the permanent key (see android/app/build.gradle.kts),
       # good for side-loading onto test phones. One APK per CPU type keeps each
       # small; almost every phone wants arm64-v8a.
       # The version is pubspec's plus this workflow's run number, which only goes
       # up, so Android sees each build as newer than the last.
       - if: github.event_name != 'pull_request'
+        env:
+          BUCKLOG_KEYSTORE: ${{ runner.temp }}/bucklog-release.p12
+          BUCKLOG_KEYSTORE_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
         run: |
           version=$(sed -nE 's/^version: *([0-9.]+).*/\1/p' pubspec.yaml)
           tag="v$version-$GITHUB_RUN_NUMBER"
