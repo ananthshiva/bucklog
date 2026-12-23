@@ -213,7 +213,8 @@ void main() {
     );
     final statement = ParsedStatement(
       source: StatementSource.paytm,
-      format: 'Excel',
+      format: 'PDF',
+      unreadable: 2,
       entries: [
         paid('SRI LAKSHMI TIFFINS', 340, at(18, 19, 38), '634812000001', vpa: 'lakshmitiffins@okaxis'),
         paid('Chai Point', 120, at(18, 16, 7), '634812000002', vpa: 'chaipoint@icici'),

@@ -76,13 +76,17 @@ class StatementEntry {
 
 /// A statement read from a file.
 class ParsedStatement {
-  const ParsedStatement({required this.source, required this.entries, this.format = ''});
+  const ParsedStatement({required this.source, required this.entries, this.format = '', this.unreadable = 0});
 
   final StatementSource source;
   final List<StatementEntry> entries;
 
   /// "Excel", "PDF", "Google Takeout": shown on the review screen.
   final String format;
+
+  /// Lines that look like payments but couldn't be read. Shown on the review
+  /// screen so a missed part of a statement doesn't go unnoticed.
+  final int unreadable;
 
   Iterable<StatementEntry> get expenses => entries.where((e) => e.isExpense);
 }
