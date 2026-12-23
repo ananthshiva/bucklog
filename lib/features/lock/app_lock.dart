@@ -98,15 +98,18 @@ class _AppLockGateState extends ConsumerState<AppLockGate> with WidgetsBindingOb
       ref.read(windowSecurityProvider).setSecure(on ?? false);
     });
     if (!settings.hasValue) return const ColoredBox(color: Palette.paper);
+    // Watched before the launch check: otherwise the first build doesn't
+    // subscribe, and the lock screen stays up after a successful unlock.
+    var locked = ref.watch(appLockProvider);
     if (!_checkedAtLaunch) {
       _checkedAtLaunch = true;
       ref.read(windowSecurityProvider).setSecure(settings.value!.appLock);
       WidgetsBinding.instance.addPostFrameCallback((_) {
         ref.read(appLockProvider.notifier).lockIfEnabled();
       });
-      if (settings.value!.appLock) return const _LockScreen();
+      // The lock itself is set after this frame; cover the app from the start.
+      locked = locked || settings.value!.appLock;
     }
-    final locked = ref.watch(appLockProvider);
     return Stack(
       children: [
         // Kept alive underneath so navigation state survives a lock.
