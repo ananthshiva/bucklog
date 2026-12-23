@@ -46,10 +46,19 @@ is off. After changing `lib/core/db/tables.dart`, run
 
 ## Building
 
-Every push to `main` and every pull request runs **Actions → Build APK**
-(analyze, test, release APK signed with the debug key for side-loading). Download
-the `bucklog-apk` artifact from the run and install `app-arm64-v8a-release.apk`
-(the right one for almost every phone; `armeabi-v7a` is for old 32-bit phones).
+Pull requests run analyze and tests. Every push to `main`, and **Actions → Build
+APK → Run workflow** on any branch, also builds signed release APKs for
+side-loading and publishes them under **Releases** as `v<version>-<run
+number>`: a full release from `main`, a pre-release from other branches. The
+version comes from `pubspec.yaml`. Open the newest release and install `app-arm64-v8a-release.apk` (the right one for
+almost every phone; `armeabi-v7a` is for old 32-bit phones).
+
+APKs are signed with one permanent key, so a new build installs over the old one
+and keeps its data. The build reads it from two repository secrets:
+`SIGNING_KEY_BASE64` (the PKCS12 keystore, base64, key alias `bucklog`) and
+`SIGNING_KEY_PASSWORD`. Keep a copy of the key outside GitHub: secrets can't be
+read back, and without the key updates need an uninstall. Local release builds
+use the debug key.
 
 ## Screenshots for design review
 

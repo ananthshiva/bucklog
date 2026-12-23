@@ -28,11 +28,24 @@ android {
         versionName = flutter.versionName
     }
 
+    // The permanent key, supplied by CI (see README). It must never change:
+    // Android refuses an update signed with a different key.
+    val keystorePath = System.getenv("BUCKLOG_KEYSTORE")
+    if (keystorePath != null) {
+        signingConfigs.create("release") {
+            storeFile = file(keystorePath)
+            storeType = "PKCS12"
+            storePassword = System.getenv("BUCKLOG_KEYSTORE_PASSWORD")
+            keyAlias = "bucklog"
+            keyPassword = System.getenv("BUCKLOG_KEYSTORE_PASSWORD")
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            // Local builds without the key use the debug key, so
+            // `flutter run --release` works.
+            signingConfig = signingConfigs.getByName(if (keystorePath != null) "release" else "debug")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
