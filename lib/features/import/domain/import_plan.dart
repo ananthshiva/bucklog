@@ -21,16 +21,26 @@ enum ImportKind {
   /// The same amount was recorded the same day, but not close in time.
   /// Left out unless the person ticks it.
   maybeRecorded,
+
+  /// Imported before with a different date: an earlier Bucklog misread the
+  /// statement's date. Ticked lines get the statement's date.
+  redate,
 }
 
 class ImportItem {
-  ImportItem(this.entry, this.kind, {this.match}) : selected = kind == ImportKind.add || kind == ImportKind.confirm;
+  ImportItem(this.entry, this.kind, {this.match, this.matchId, this.oldDate})
+      : selected = kind == ImportKind.add || kind == ImportKind.confirm || kind == ImportKind.redate;
 
   final StatementEntry entry;
   final ImportKind kind;
 
-  /// The Bucklog payment this line matched, for every kind but [ImportKind.add].
+  /// The Bucklog payment this line matched, for [ImportKind.confirm],
+  /// [ImportKind.recorded] and [ImportKind.maybeRecorded].
   final Payment? match;
+
+  /// For [ImportKind.redate]: the imported payment and the date it has now.
+  final int? matchId;
+  final DateTime? oldDate;
 
   /// Ticked on the review screen. A ticked [recorded] or [maybeRecorded] line
   /// is added as a new expense.
@@ -66,22 +76,35 @@ class ImportPlan {
 const closeMatch = Duration(minutes: 45);
 
 /// [existing] holds Bucklog's UPI payments around the statement's dates;
-/// [knownRefs] the import keys already on payments.
+/// [knownRefs] the import keys already on payments; [imported] the payments
+/// earlier imports added, by key.
 ImportPlan planImport(
   ParsedStatement statement, {
   required List<Payment> existing,
   required Set<String> knownRefs,
+  Map<String, ({int id, DateTime paidAt, int amountPaise})> imported = const {},
 }) {
   var received = 0, notCompleted = 0, already = 0;
   final seen = <String>{...knownRefs};
   final lines = <StatementEntry>[];
+  final redates = <ImportItem>[];
+  final redated = <int>{};
   for (final e in statement.entries) {
     if (e.direction == EntryDirection.credit) {
       received++;
     } else if (e.status != EntryStatus.completed) {
       notCompleted++;
     } else if (!seen.add(e.importKey)) {
-      already++;
+      final old = imported[e.importKey];
+      if (old != null &&
+          old.amountPaise == e.amountPaise &&
+          e.importKey.startsWith('upi:') &&
+          old.paidAt.difference(e.at).abs() > const Duration(days: 1) &&
+          redated.add(old.id)) {
+        redates.add(ImportItem(e, ImportKind.redate, matchId: old.id, oldDate: old.paidAt));
+      } else {
+        already++;
+      }
     } else {
       lines.add(e);
     }
@@ -131,7 +154,7 @@ ImportPlan planImport(
   }
 
   return ImportPlan(
-    items: items.reversed.toList(),
+    items: [...redates, ...items.reversed],
     alreadyImported: already,
     received: received,
     notCompleted: notCompleted,

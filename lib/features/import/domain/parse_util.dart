@@ -67,9 +67,11 @@ class LooseDate {
 final _isoRe = RegExp(r'^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?\s*(Z|[+-]\d{2}:?\d{2})?)?$');
 final _numericRe = RegExp(r'\b(\d{1,2})[/\-.](\d{1,2})[/\-.](\d{2,4})\b');
 // 06 Dec 2026, 6 December, 2026, 06Dec,2026, 06-Dec-2026, 6 Dec'26
-final _dayMonthRe = RegExp(r"\b(\d{1,2})[\s\-]*([A-Za-z]{3,9})[\s,\-']*(\d{4}|\d{2})\b");
+// A two-digit year must be joined to the month ("6-Dec-26", "6 Dec'26"), and
+// no year is followed by ":", so "30 Nov 10:15 PM" isn't the year 2010.
+final _dayMonthRe = RegExp(r"\b(\d{1,2})[\s\-]*([A-Za-z]{3,9})(?:[\s,\-']*(\d{4})|[\-']'?(\d{2}))(?![\d:])");
 // Dec 06, 2026, December 6 2026
-final _monthDayRe = RegExp(r'\b([A-Za-z]{3,9})\s+(\d{1,2}),?\s+(\d{4})\b');
+final _monthDayRe = RegExp(r'\b([A-Za-z]{3,9})\s+(\d{1,2}),?\s+(\d{4})(?![\d:])');
 final _timeRe = RegExp(r'\b(\d{1,2}):(\d{2})(?::(\d{2}))?(?:\s*([AaPp])\.?\s*[Mm]\.?)?(?![\d:])');
 final _offsetRe = RegExp(r'(?:GMT|UTC)\s*([+-])(\d{1,2}):?(\d{2})?');
 
@@ -109,7 +111,7 @@ LooseDate? parseLooseDate(String? text) {
   if (dm != null) {
     d = int.parse(dm.group(1)!);
     mo = monthNumber(dm.group(2)!);
-    y = int.parse(dm.group(3)!);
+    y = int.parse(dm.group(3) ?? dm.group(4)!);
     rest = s.replaceRange(dm.start, dm.end, ' ');
   } else if (md != null) {
     mo = monthNumber(md.group(1)!);

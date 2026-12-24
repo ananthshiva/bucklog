@@ -27,12 +27,15 @@ class ImportService {
         times.last.add(const Duration(days: 2)),
       );
     }
-    final known = await _payments.knownImportRefs(statement.entries.map((e) => e.importKey));
-    return planImport(statement, existing: existing, knownRefs: known);
+    final keys = statement.entries.map((e) => e.importKey).toList();
+    final known = await _payments.knownImportRefs(keys);
+    final imported = await _payments.importedByRef(keys);
+    return planImport(statement, existing: existing, knownRefs: known, imported: imported);
   }
 
-  /// Returns how many expenses were added and how many payments confirmed.
-  Future<({int added, int confirmed})> apply(
+  /// Returns how many expenses were added, payments confirmed and dates
+  /// corrected.
+  Future<({int added, int confirmed, int redated})> apply(
     ImportPlan plan,
     StatementSource source, {
     required bool askForDetails,
@@ -40,8 +43,13 @@ class ImportService {
     final create = <PaymentDraft>[];
     final confirm = <({int id, String ref})>[];
     final mark = <({int id, String ref})>[];
+    final redate = <({int id, DateTime paidAt})>[];
     for (final item in plan.items) {
       final e = item.entry;
+      if (item.kind == ImportKind.redate) {
+        if (item.selected) redate.add((id: item.matchId!, paidAt: e.at));
+        continue;
+      }
       if (item.kind == ImportKind.confirm) {
         if (item.selected) confirm.add((id: item.match!.id, ref: e.importKey));
         continue;
@@ -70,7 +78,7 @@ class ImportService {
         ),
       );
     }
-    await _payments.applyImport(create: create, confirm: confirm, mark: mark);
-    return (added: create.length, confirmed: confirm.length);
+    await _payments.applyImport(create: create, confirm: confirm, mark: mark, redate: redate);
+    return (added: create.length, confirmed: confirm.length, redated: redate.length);
   }
 }

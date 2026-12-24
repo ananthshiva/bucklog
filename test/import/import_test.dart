@@ -59,7 +59,7 @@ void main() {
     expect(plan.items.single.kind, ImportKind.confirm);
     expect(plan.items.single.match!.id, pending);
     final r = await service.apply(plan, StatementSource.phonePe, askForDetails: true);
-    expect(r, (added: 0, confirmed: 1));
+    expect(r, (added: 0, confirmed: 1, redated: 0));
     final p = (await repo.get(pending))!;
     expect(p.status, PaymentStatus.confirmed);
     expect(p.importRef, 'upi:633412345678');
@@ -150,6 +150,33 @@ void main() {
     final p = (await repo.all()).single;
     expect(p.amountPaise, 34000);
     expect(p.needsDetails, isTrue);
+  });
+
+  test('a re-import corrects dates an earlier import misread', () async {
+    // What the old PDF reader did with "30 Nov 10:15 PM": the year 2010.
+    final wrong = line(24900, DateTime(2010, 11, 30, 22, 15), ref: '633412345678');
+    await service.apply(await service.plan(statement([wrong])), StatementSource.paytm, askForDetails: false);
+    final right = line(24900, DateTime(2026, 11, 30, 22, 15), ref: '633412345678');
+    final plan = await service.plan(statement([right]));
+    expect(plan.items.single.kind, ImportKind.redate);
+    expect(plan.items.single.selected, isTrue);
+    final r = await service.apply(plan, StatementSource.paytm, askForDetails: false);
+    expect(r.redated, 1);
+    final p = (await repo.all()).single;
+    expect(p.paidAt, DateTime(2026, 11, 30, 22, 15));
+    // Now it matches: nothing more to do.
+    final again = await service.plan(statement([right]));
+    expect(again.items, isEmpty);
+    expect(again.alreadyImported, 1);
+  });
+
+  test('a payment matched (not added) by an import keeps its own date', () async {
+    final id = await record(34000, DateTime(2026, 12, 6, 14, 1));
+    final s = statement([line(34000, DateTime(2026, 12, 6, 14, 5), ref: '633412345678')]);
+    await service.apply(await service.plan(s), StatementSource.phonePe, askForDetails: true);
+    final later = statement([line(34000, DateTime(2026, 12, 9, 14, 5), ref: '633412345678')]);
+    expect((await service.plan(later)).items, isEmpty);
+    expect((await repo.get(id))!.paidAt, DateTime(2026, 12, 6, 14, 1));
   });
 
   test('a version 1 database gets the import column on upgrade', () async {

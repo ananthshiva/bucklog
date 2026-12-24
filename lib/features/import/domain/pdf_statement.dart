@@ -7,12 +7,16 @@ import 'parse_util.dart';
 import 'statement.dart';
 import 'tabular_statement.dart' show splitLead, statusFrom;
 
+// Month names are checked by monthNumber, so any case is fine here.
 // "Dec 06, 2026" (PhonePe)
-final _monthDayYear = RegExp(r'\b([A-Z][a-z]{2,8})\s+(\d{1,2}),\s*(\d{4})\b');
-// "06 Dec, 2026", "06Dec,2026" (Google Pay), "06 Dec 2026"
-final _dayMonthYear = RegExp(r"\b(\d{1,2})\s*([A-Z][a-z]{2,8})[,']?\s*'?(\d{4}|\d{2})\b");
-// "06 Dec" at the start of a line (Paytm: the year is in the period at the top)
-final _dayMonthLine = RegExp(r'(?:^|\n)\s*(\d{1,2})\s+([A-Z][a-z]{2,8})\b(?![,\s]*\d{2,4})', multiLine: true);
+final _monthDayYear = RegExp(r'\b([A-Za-z]{3,9})\s+(\d{1,2}),\s*(\d{4})\b');
+// "06 Dec, 2026", "06Dec,2026" (Google Pay), "06 Dec 2026", "1 DEC'26". A
+// two-digit year needs its apostrophe, and no year is followed by ":", so
+// "30 Nov 10:15 PM" is not the year 2010.
+final _dayMonthYear = RegExp(r"\b(\d{1,2})\s*([A-Za-z]{3,9})(?:,?\s*(\d{4})|\s*'(\d{2}))(?![\d:])");
+// "06 Dec" starting a line, with no year after it (Paytm: the year is only in
+// the statement period).
+final _dayMonthLine = RegExp(r"^[ \t]*(\d{1,2})\s*([A-Za-z]{3,9})\b(?!,?\s*\d{4}(?![\d:])|\s*'\d{2})", multiLine: true);
 
 final _stop = RegExp(
   r'\s+(?:Transaction\s*ID|UPI\s*Transaction|UPI\s*Ref|UPI\s*ID|UTR|Debited\s*from|Credited\s*to|Paid\s*by|Paid\s*via|'
@@ -38,7 +42,9 @@ ParsedStatement parsePdfStatementText(String text, {String fileName = ''}) {
               ? StatementSource.paytm
               : StatementSource.other;
 
-  // Row starts: every date with a year. Paytm leaves the year out of rows.
+  // Row starts: every date with a year, and every day-and-month that starts
+  // a line (Paytm's rows leave the year out, while each page's header has
+  // it). A start with no row after it reads as nothing and is dropped.
   final starts = <(int, DateTime)>[];
   for (final m in _monthDayYear.allMatches(t)) {
     final mo = monthNumber(m[1]!);
@@ -48,28 +54,25 @@ ParsedStatement parsePdfStatementText(String text, {String fileName = ''}) {
   for (final m in _dayMonthYear.allMatches(t)) {
     final mo = monthNumber(m[2]!);
     if (mo == null) continue;
-    var y = int.parse(m[3]!);
-    if (y < 100) y += 2000;
+    final y = m[3] != null ? int.parse(m[3]!) : 2000 + int.parse(m[4]!);
     final d = int.parse(m[1]!);
     if (d < 1 || d > 31) continue;
     if (starts.any((s) => s.$1 >= m.start && s.$1 < m.end)) continue;
     starts.add((m.start, DateTime(y, mo, d)));
   }
-  var entries = _readBlocks(t, starts);
-  if (entries.isEmpty) {
-    // Year-less rows: take the year from the statement period, stepping back
-    // a year for months after the period's end (a Dec–Jan statement).
-    final periodEnd = starts.isEmpty ? DateTime.now() : starts.map((s) => s.$2).reduce((a, b) => a.isAfter(b) ? a : b);
-    final noYear = <(int, DateTime)>[];
-    for (final m in _dayMonthLine.allMatches(t)) {
-      final mo = monthNumber(m[2]!);
-      final d = int.parse(m[1]!);
-      if (mo == null || d < 1 || d > 31) continue;
-      final y = mo > periodEnd.month ? periodEnd.year - 1 : periodEnd.year;
-      noYear.add((m.start, DateTime(y, mo, d)));
-    }
-    entries = _readBlocks(t, noYear);
+  // Year-less rows take the year from the statement period, stepping back a
+  // year for months after the period's end (a Dec–Jan statement).
+  final periodEnd = starts.isEmpty ? DateTime.now() : starts.map((s) => s.$2).reduce((a, b) => a.isAfter(b) ? a : b);
+  for (final m in _dayMonthLine.allMatches(t)) {
+    final mo = monthNumber(m[2]!);
+    final d = int.parse(m[1]!);
+    if (mo == null || d < 1 || d > 31) continue;
+    final at = m.start + m[0]!.indexOf(m[1]!);
+    if (starts.any((s) => (s.$1 - at).abs() < 3)) continue;
+    final y = mo > periodEnd.month ? periodEnd.year - 1 : periodEnd.year;
+    starts.add((at, DateTime(y, mo, d)));
   }
+  final (entries, unreadable) = _readBlocks(t, starts);
   if (entries.isEmpty) {
     throw StatementFormatException(
       text.trim().isEmpty
@@ -77,19 +80,29 @@ ParsedStatement parsePdfStatementText(String text, {String fileName = ''}) {
           : 'Bucklog couldn\'t find any payments in this PDF.',
     );
   }
-  return ParsedStatement(source: source, entries: entries, format: 'PDF');
+  return ParsedStatement(source: source, entries: entries, format: 'PDF', unreadable: unreadable);
 }
 
-List<StatementEntry> _readBlocks(String t, List<(int, DateTime)> starts) {
+final _currencyAmount = RegExp(r'(?:₹|INR|Rs\.?)\s*[\d,]+(?:\.\d{1,2})?');
+
+/// Reads every row. Also counts rows that look like payments but couldn't
+/// be read: a row with a payment word but no amount, and any extra amounts
+/// in a row (rows run together when a row's date wasn't found).
+(List<StatementEntry>, int) _readBlocks(String t, List<(int, DateTime)> starts) {
   starts.sort((a, b) => a.$1.compareTo(b.$1));
   final out = <StatementEntry>[];
+  var unreadable = 0;
   for (var i = 0; i < starts.length; i++) {
     final end = i + 1 < starts.length ? starts[i + 1].$1 : t.length;
     final block = t.substring(starts[i].$1, end);
     final e = _readBlock(block, starts[i].$2);
     if (e != null) out.add(e);
+    if (_leadRe.hasMatch(block) || RegExp(r'\b(DEBIT|CREDIT)\b').hasMatch(block)) {
+      final amounts = _currencyAmount.allMatches(block).length;
+      unreadable += e == null ? (amounts == 0 ? 1 : amounts) : (amounts > 1 ? amounts - 1 : 0);
+    }
   }
-  return out;
+  return (out, unreadable);
 }
 
 final _leadRe = RegExp(

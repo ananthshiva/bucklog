@@ -34,6 +34,9 @@ void main() {
       expect(parseLooseDate('06Dec,2026')!.at, DateTime(2026, 12, 6));
       expect(parseLooseDate('2026-12-06 22:15:30')!.at, DateTime(2026, 12, 6, 22, 15, 30));
       expect(parseLooseDate('6 Mayank 2026'), isNull);
+      expect(parseLooseDate('30 Nov 10:15 PM'), isNull); // no year, not 2010
+      expect(parseLooseDate("6-Dec-26")!.at, DateTime(2026, 12, 6));
+      expect(parseLooseDate("1 DEC'26")!.at, DateTime(2026, 12, 1));
       expect(parseLooseDate('2026-12-06T16:45:00Z')!.at, DateTime.utc(2026, 12, 6, 16, 45).toLocal());
     });
 

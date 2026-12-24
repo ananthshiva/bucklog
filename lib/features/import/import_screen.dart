@@ -55,7 +55,7 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
       _busy = null;
       _statement = statement;
       _plan = plan;
-      _askForDetails = plan.items.where((i) => i.kind != ImportKind.confirm && i.selected).length <= _askForDetailsUpTo;
+      _askForDetails = plan.items.where((i) => i.kind == ImportKind.add).length <= _askForDetailsUpTo;
     });
   }
 
@@ -106,6 +106,7 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
       final parts = [
         if (r.added > 0) 'Added ${_plural(r.added, 'expense')}',
         if (r.confirmed > 0) 'confirmed ${_plural(r.confirmed, 'pending payment')}',
+        if (r.redated > 0) 'corrected ${_plural(r.redated, 'date')}',
       ];
       messenger.showSnackBar(
         SnackBar(content: Text(parts.isEmpty ? 'Nothing to add' : _capitalise(parts.join(', ')))),
@@ -169,11 +170,17 @@ String _capitalise(String s) => s.isEmpty ? s : s[0].toUpperCase() + s.substring
 
 String _buttonLabel(ImportPlan plan) {
   final confirm = plan.selected.where((i) => i.kind == ImportKind.confirm).length;
-  final add = plan.selected.length - confirm;
-  if (add == 0 && confirm == 0) return 'Nothing selected';
-  if (confirm == 0) return 'Add ${_plural(add, 'expense')}';
-  if (add == 0) return 'Confirm ${_plural(confirm, 'payment')}';
-  return 'Add $add, confirm $confirm';
+  final redate = plan.selected.where((i) => i.kind == ImportKind.redate).length;
+  final add = plan.selected.length - confirm - redate;
+  final parts = [
+    if (add > 0) 'add $add',
+    if (confirm > 0) 'confirm $confirm',
+    if (redate > 0) 'fix $redate ${redate == 1 ? 'date' : 'dates'}',
+  ];
+  if (parts.isEmpty) return 'Nothing selected';
+  if (parts.length == 1 && add > 0) return 'Add ${_plural(add, 'expense')}';
+  if (parts.length == 1 && confirm > 0) return 'Confirm ${_plural(confirm, 'payment')}';
+  return _capitalise(parts.join(', '));
 }
 
 class _Intro extends StatelessWidget {
@@ -253,6 +260,7 @@ class _Review extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final confirm = plan.items.where((i) => i.kind == ImportKind.confirm).toList();
+    final redate = plan.items.where((i) => i.kind == ImportKind.redate).toList();
     final add = plan.items.where((i) => i.kind == ImportKind.add).toList();
     final recorded = plan.items
         .where((i) => i.kind == ImportKind.recorded || i.kind == ImportKind.maybeRecorded)
@@ -281,6 +289,23 @@ class _Review extends StatelessWidget {
               '${left.isEmpty ? '' : ' Left out: ${left.join(', ')}.'}',
               style: context.text.bodyMedium?.copyWith(color: c.inkMuted),
             ),
+            if (statement.unreadable > 0) ...[
+              const SizedBox(height: Space.sm),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(Icons.warning_amber_rounded, size: 18, color: c.warning),
+                  const SizedBox(width: Space.xs),
+                  Expanded(
+                    child: Text(
+                      'About ${_plural(statement.unreadable, 'payment')} in this file couldn\'t be read, so '
+                      '${statement.unreadable == 1 ? 'it isn\'t' : 'they aren\'t'} listed here.',
+                      style: context.text.bodyMedium?.copyWith(color: c.warning),
+                    ),
+                  ),
+                ],
+              ),
+            ],
           ],
         ),
       ),
@@ -290,6 +315,13 @@ class _Review extends StatelessWidget {
           icon: Icons.task_alt_rounded,
           title: 'Nothing new',
           message: 'Every payment in this file is already in Bucklog.',
+        ),
+      if (redate.isNotEmpty)
+        ..._section(
+          context,
+          'Dates to correct',
+          'Imported before with the wrong date. Ticked ones get the statement\'s date.',
+          redate,
         ),
       if (confirm.isNotEmpty)
         ..._section(
@@ -377,6 +409,7 @@ class _ItemTile extends StatelessWidget {
     final when = e.hasTime ? formatDayTime(e.at) : formatDay(e.at);
     final detail = switch (item.kind) {
       ImportKind.add => when,
+      ImportKind.redate => '$when · now dated ${formatShortDate(item.oldDate!)}',
       ImportKind.confirm => '$when · ${m!.isPending ? 'waiting in Pending' : 'you marked it as not paid'}',
       ImportKind.recorded || ImportKind.maybeRecorded =>
         '$when · you recorded ${formatRupees(m!.amountPaise)} to ${m.payeeName}, ${formatTime(m.paidAt)}',

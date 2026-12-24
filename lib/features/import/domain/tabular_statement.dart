@@ -61,6 +61,7 @@ ParsedStatement parseTabularStatement(
   final entries = <StatementEntry>[];
   var source = StatementSource.other;
   var found = false;
+  var unreadable = 0;
   for (final sheet in sheets) {
     // The header is within the first rows; Paytm puts an account summary above.
     var headerAt = -1;
@@ -80,7 +81,13 @@ ParsedStatement parseTabularStatement(
     if (source == StatementSource.other) source = s;
     for (final row in sheet.skip(headerAt + 1)) {
       final e = _entry(row, roles);
-      if (e != null) entries.add(e);
+      if (e != null) {
+        entries.add(e);
+      } else if (_cell(row, roles[_Col.date]).isNotEmpty &&
+          [_Col.amount, _Col.debit, _Col.credit].any((c) => (parseAmount(_cell(row, roles[c]))?.paise ?? 0) > 0)) {
+        // A row with a date and an amount that still didn't read.
+        unreadable++;
+      }
     }
   }
   if (!found) {
@@ -88,7 +95,7 @@ ParsedStatement parseTabularStatement(
       'Bucklog couldn\'t find a Date and an Amount column in this file.',
     );
   }
-  return ParsedStatement(source: source, entries: entries, format: format);
+  return ParsedStatement(source: source, entries: entries, format: format, unreadable: unreadable);
 }
 
 StatementSource _detectSource(List<String> header, String above, String fileName) {

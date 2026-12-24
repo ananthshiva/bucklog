@@ -822,6 +822,23 @@ class PaymentsRepository {
     return found;
   }
 
+  /// Payments that came from earlier imports, by import key, among [keys]:
+  /// a re-import can correct a date an earlier Bucklog read wrong.
+  Future<Map<String, ({int id, DateTime paidAt, int amountPaise})>> importedByRef(Iterable<String> keys) async {
+    final all = keys.toSet().toList();
+    final found = <String, ({int id, DateTime paidAt, int amountPaise})>{};
+    for (var i = 0; i < all.length; i += 500) {
+      final chunk = all.sublist(i, math.min(i + 500, all.length));
+      final rows = await (_db.select(_db.payments)
+            ..where((p) => _live(p) & p.importRef.isIn(chunk) & p.handoffMethod.equals('import')))
+          .get();
+      for (final r in rows) {
+        found[r.importRef!] = (id: r.id, paidAt: r.paidAt, amountPaise: r.amountPaise);
+      }
+    }
+    return found;
+  }
+
   /// The tag last used for this payee, by UPI ID or else by name.
   Future<({String? name, int? tagId})> knownPayee({String? vpa, required String name}) async {
     PayeeRow? row;
@@ -843,6 +860,7 @@ class PaymentsRepository {
     required List<PaymentDraft> create,
     required List<({int id, String ref})> confirm,
     required List<({int id, String ref})> mark,
+    List<({int id, DateTime paidAt})> redate = const [],
   }) => _db.transaction(() async {
     final ids = <int>[];
     for (final d in create) {
@@ -851,6 +869,9 @@ class PaymentsRepository {
     for (final c in confirm) {
       await this.confirm(c.id);
       await _touch(c.id, PaymentsCompanion(importRef: Value(c.ref)));
+    }
+    for (final r in redate) {
+      await _touch(r.id, PaymentsCompanion(paidAt: Value(r.paidAt)));
     }
     for (final m in mark) {
       await (_db.update(_db.payments)..where((p) => p.id.equals(m.id) & p.importRef.isNull()))
