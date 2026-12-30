@@ -152,6 +152,18 @@ class SettingsScreen extends ConsumerWidget {
                 ),
               ],
             ),
+            _Group(
+              title: 'About',
+              children: [
+                ListTile(
+                  leading: const Icon(Icons.description_outlined),
+                  title: const Text('Open-source licences'),
+                  subtitle: const Text('The software Bucklog is built with'),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => showLicensePage(context: context, applicationName: 'Bucklog'),
+                ),
+              ],
+            ),
           ],
         ),
       ),

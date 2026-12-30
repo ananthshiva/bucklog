@@ -50,3 +50,11 @@ app.*.map.json
 # Design-review screenshots (regenerate with flutter test tool/screenshots --update-goldens)
 /tool/screenshots/out/
 /firebase.json
+
+# Secrets: signing keys and Firebase config never belong in this repo
+*.p12
+*.jks
+*.keystore
+key.properties
+google-services.json
+.env*
