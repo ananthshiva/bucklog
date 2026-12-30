@@ -20,7 +20,7 @@ import 'split_controller.dart';
 import 'split_review.dart';
 import 'widgets/split_sheets.dart';
 
-const aiPrivacyLine = 'Bill text and your instruction are sent to AI to work out the split. Nothing is stored.';
+const aiPrivacyLine = 'Bill text and your instruction are sent to Google\'s Gemini to work out the split. Google handles them under its own terms.';
 
 /// Split a bill: snap it, check the items, say who had what, review.
 /// Opened for a payment (Split this) or on its own (Split a bill).

@@ -1,6 +1,6 @@
 # UPI handoff spike: results
 
-## Round 1: 4 Dec 2026, Ananth's phone
+## Round 1: 4 Dec 2026, one Android phone
 
 Raw-QR link each time. **Every attempt was cancelled at the PIN screen**, so no
 money moved. (The log says "Went through" because the answers recorded that the
@@ -70,7 +70,7 @@ Round 3 checks whether proper shop QRs still work with the link.
 - BHIM and PhonePe (need a phone that has them)
 - A dynamic merchant QR with the amount in it, and a signed QR (`sign=`)
 
-## Round 3: 5 Dec 2026, small shop QR (Raju Roy, `@iob`, `mc=5699`, empty `sign`)
+## Round 3: 5 Dec 2026, small shop QR (`mc=5699`, empty `sign`)
 
 Paytm refused it with the minimal link, mode=02 and the `paytmmp://` scheme.
 (The spike's raw link for this QR had a duplicate empty `am=`, but the minimal
@@ -94,7 +94,7 @@ screen. In every case the UPI ID is copied first, and the user confirms on retur
 
 ## Round 4: 6 Dec 2026, plain launch (startActivity, no result)
 
-Same small shop QR (Raju Roy), Paytm. Plain launch refused it with every link:
+Same small shop QR, Paytm. Plain launch refused it with every link:
 raw, minimal, minimal + `mc`, no amount (typed inside Paytm), and the
 `paytmmp://` scheme. So neither the launch method, the prefilled amount nor
 the link format is the cause. Paytm blocks link-started payments to this payee.
@@ -125,7 +125,7 @@ payment isn't treated as started by another app. The QR was sent unchanged,
 with no amount, and the amount was typed in GPay.
 
 Next: the same with the amount inside the QR image, and on a merchant QR.
-- PhonePe: sharing the QR image doesn't work (checked by Ananth, 6 Dec).
+- PhonePe: sharing the QR image doesn't work (checked 6 Dec).
 - PhonePe: none of the guessed scanner links open its scanner (set up, 6 Dec).
 
 ## Solution
@@ -141,7 +141,7 @@ amount, and asks "Did it go through?" on return. GPay is the recommended default
 
 ## Decision (6 Dec 2026)
 
-Ananth chose one uniform flow for every UPI app instead of per-app routes:
+One uniform flow for every UPI app was chosen instead of per-app routes:
 Bucklog has no QR scanner. **Pay with UPI** asks for the amount (payee, tags,
 note, photo optional), saves the payment as Pending, copies the amount, and
 opens the chosen UPI app's home screen. The person scans and pays there, and
@@ -149,7 +149,7 @@ Bucklog asks "Did it go through?" on return.
 
 ## Round 6: 6 Dec 2026, links fired from Chrome (the Dhyan Pay / web app idea)
 
-A plain web page opened in Chrome, with the friend's QR and Raju Roy's QR at
+A plain web page opened in Chrome, with the friend's QR and the small shop's QR at
 ₹1, sent `upi://`, Chrome `intent://` links aimed at GPay, Paytm and PhonePe,
 and each app's own scheme (`tez://`, `paytmmp://`, `phonepe://`). **None went
 through**: same refusals as from the app. Launching from a browser doesn't get

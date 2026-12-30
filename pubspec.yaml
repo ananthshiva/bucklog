@@ -71,6 +71,9 @@ hooks:
 flutter:
   uses-material-design: true
   generate: false
+  # Shown with the packages' licences in Settings > Open-source licences.
+  licenses:
+    - assets/fonts/OFL.txt
   fonts:
     - family: Manrope
       fonts:
